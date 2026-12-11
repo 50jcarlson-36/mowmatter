@@ -3,6 +3,8 @@ import { dirname, resolve } from "node:path";
 const root = resolve(import.meta.dirname, "../..");
 // Canonical sources are copied only because each service deploys independently.
 const copies = [
+  ["web/dist/brand-icon.png", "office/dist/brand-icon.png"],
+  ["web/dist/brand-icon.png", "brand-icon.png"],
   ["web/dist/launch-view.mjs", "office/dist/launch-view.mjs"],
   ["web/dist/spring.css", "office/dist/launch-preview.css"],
   ...["spring.html", "spring.css", "spring.mjs", "launch-view.mjs"].map(

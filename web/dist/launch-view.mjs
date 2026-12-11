@@ -23,6 +23,13 @@ export function renderLaunch(target, page, { preview = false, submit } = {}) {
   target.querySelector('.launch-header').append(endorsement);
   const footer = target.querySelector('.launch-footer');
   footer.innerHTML = `<div class="mow-footer-brand"><span class="mow-powered-label">POWERED BY</span><a class="mow-wordmark" href="https://mowmatter.com" aria-label="Powered by MowMatter">MOW<span>MATTER</span></a><p>A page for ${escape(page.business_name)}. Built on MowMatter.</p></div><div class="mow-footer-detail"><strong>${escape(page.business_name)}</strong><p>Lawn care provided by this business. MowMatter powers this page and keeps your request connected to them.</p><div class="mow-footer-links"><a href="https://mowmatter.com/privacy">Privacy</a><a href="https://mowmatter.com/contact">Help & privacy requests</a></div></div>`;
+  endorsement.querySelector('.mow-powered-dot').remove();
+  for (const placement of [platform.querySelector('.mow-wordmark'), endorsement, footer.querySelector('.mow-wordmark')]) {
+    const logo = document.createElement('img');
+    logo.className = 'mow-logo'; logo.src = 'brand-icon.png';
+    logo.alt = ''; logo.width = 40; logo.height = 40;
+    placement.prepend(logo);
+  }
   const illustration = target.querySelector('.yard-art svg');
   const replacements = { '#43764d': theme.lawn, '#52865b': theme.stripe, '#dce8d9': theme.sky, '#f0f3bd': theme.highlight, '#c1d0ad': theme.soft, '#174d36': primary, '#83a16a': theme.foliage, '#f3e5ae': theme.highlight, '#aacb85': theme.accent };
   for (const element of illustration.querySelectorAll('[fill], [stroke]')) {

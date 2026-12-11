@@ -1,5 +1,7 @@
 # MowMatter project operations contract
 
+Logo correction: landing pages use the existing original `web/dist/brand-icon.png` in the platform bar, endorsement badge, and footer. The same bytes are mirrored into Office and the legacy root. Self-contained review copies embed this original asset. No generated substitute or recoloring; company colors never alter the MowMatter logo. Publication and email holds remain in effect.
+
 ## Company landing-page themes — December 11, 2026
 
 Shared landing-page branding now includes a MowMatter platform bar, header endorsement, and prominent footer. Validated company primary/accent colors drive page surfaces, buttons, borders and illustration colors. Existing company-scoped branding settings gain three palette presets and retain custom colors/logo upload; selecting a preset does not save or send anything. No schema, access policy, or publication control changes. Office tests (21 cases plus legacy scripts), API checks (185 cases), palette behavior, safe theme fallbacks, shared assets and desktop/mobile previews passed locally. Customer pages remain unpublished and capture stays hard-disabled.
