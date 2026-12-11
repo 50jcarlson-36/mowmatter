@@ -26,6 +26,12 @@ Capture has size limits, validation, honeypot/minimum elapsed-time checks, a ser
 
 Verified December 11, 2026: business ID `dcf57860-ee40-4311-a61f-dd49e4fb5a90`, account confirmed and company created, zero customers/service plans/visits, no growth registration, business ZIP unset. Customer reply states Galloway, Ohio 43119 and preparation for spring. Radius and launch month are unknown. The local preview uses the confirmed name/general area and existing green brand colors, with radius/month left blank. The private street address is deliberately excluded.
 
+Production private draft now also records the confirmed public area Galloway, Ohio and ZIP 43119; the company’s underlying business settings were not changed. Radius and launch month remain unset.
+
+## Live verification
+
+Office deployed successfully on Render and the custom domain. In the existing Txalawn owner session, draft read/save, empty inquiry read, and standalone preview succeeded. The same signed-in principal was denied all eight other company previews. This is not a claim that all possible users/roles were impersonated or tested live. Handler tests separately cover crew and cross-company get/save/leads. Live public page and interest requests returned 404 for all nine company slugs; anonymous owner operations returned 401; unrelated origins returned 403. The database confirmed all nine owner memberships match the corresponding businesses, zero published snapshots, and zero inquiries. API checks (185 tests), Office tests, Deno type checks, and asset consistency checks passed locally. API production dependency audit reported zero vulnerabilities; development dependencies were not changed as part of this feature.
+
 ## Release work still required
 
 The Supabase CLI generated migration `20261211205504_business_launch_drafts.sql`. Under explicit production-install authorization, the schema/backfill was applied through the existing project-admin browser because the Supabase connector lacked access. Live checks confirmed nine businesses/nine drafts, zero published snapshots, RLS enabled on both tables, and no direct anon/authenticated table access. The launch function was deployed through that browser with its own verified-user authentication; legacy-secret gateway verification is off. Existing `mowmatter_rate_limit` is a prerequisite for future public collection. Before enabling collection, set a data-retention policy and include interest records in existing privacy access/export/deletion operations. Production installation is not approval to publish.

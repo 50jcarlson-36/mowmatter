@@ -5,7 +5,9 @@ const root = resolve(import.meta.dirname, "../..");
 const copies = [
   ["web/dist/launch-view.mjs", "office/dist/launch-view.mjs"],
   ["web/dist/spring.css", "office/dist/launch-preview.css"],
-  ...["spring.html", "spring.css", "spring.mjs", "launch-view.mjs"].map((name) => ["web/dist/" + name, name]),
+  ...["spring.html", "spring.css", "spring.mjs", "launch-view.mjs"].map(
+    (name) => ["web/dist/" + name, name],
+  ),
   ...[
     "index.html",
     "partners.html",
