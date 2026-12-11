@@ -26,6 +26,7 @@ $('#business-glance').innerHTML=`<span class="eyebrow">YOUR BUSINESS, AT A GLANC
 if(page==='settings'){window.showMowBranding(data);return}
 if(page==='billing'){window.showMowBilling(data.company.id);return}
 if(page==='growth'){window.showMowGrowth(data.company.id);return}
+if(page==='launch'){window.showMowLaunch(data);return}
 const titles={home:'Your business, at a glance.',customers:'Know every yard.',routes:'Keep the field moving.',financials:'Know what comes in.',team:'Office and Crew. Connected.'};
 $('#main').innerHTML=`<div class="page-head"><div><p class="eyebrow">YOUR ACTUAL BUSINESS · LIVE DATA</p><h1>${titles[page]||titles.home}</h1></div><div class="actions office-quick-actions" role="group" aria-label="Quick actions"><button class="button" id="property-tools">Quote</button><button class="button" id="new-customer">+ New customer</button><button class="button primary" id="new-job">+ One-time visit</button></div></div>${page==='home'?dashboard(recurring,active,customers,jobs):page==='customers'?customerView(customers,plans):page==='financials'?financialView():page==='team'?teamView():routeView(jobs)}`;
 if(page==='routes')void window.showDispatchBoard(data,{edit:jobForm,details:jobDetails,reload:load});
@@ -37,7 +38,10 @@ document.querySelectorAll('[data-job]').forEach(b=>b.onclick=()=>jobDetails(jobs
 $('#new-job')?.addEventListener('click',()=>jobForm());
 $('#search')?.addEventListener('input',e=>{query=e.target.value;const q=query.toLowerCase();document.querySelectorAll('[data-search]').forEach(r=>r.hidden=!r.dataset.search.toLowerCase().includes(q))});
 $('#assign')?.addEventListener('click',assign);
-if(page==='home')void window.showMowLeadAlerts?.(data.company.id);
+if(page==='home'){
+const launch=document.createElement('section');launch.className='card';launch.innerHTML='<p class="eyebrow">PLAN YOUR NEXT SEASON</p><h2>Your branded customer interest page</h2><p>Prepare a private spring launch page, confirm your service area, and review incoming interest for your business.</p><a class="button primary" href="launch.html">Prepare my launch page</a>';$('#dashboard-leads').before(launch);
+void window.showMowLeadAlerts?.(data.company.id);
+}
 if(page==='customers'){const commerce=document.createElement('div');$('#main').append(commerce);void window.showOwnerCommerce?.(data,commerce)}
 if(page==='financials')void window.showMowInvoices?.(data);
 if(page==='financials')window.showMowAccounting(data.company.id,document.getElementById('stripe-accounting'),data.jobs||[]);

@@ -1,5 +1,9 @@
 # MowMatter project operations contract
 
+## Business launch-page review — December 11, 2026
+
+Production installation authorized December 11: reusable business-scoped spring pages, owner-only Office editing and standalone authenticated previews, automatic draft provisioning for future businesses. Supabase schema/backfill and launch function installed through the existing 50jcarlson-36 admin browser; connector access was denied. Live database checks found nine businesses/nine private drafts, no published snapshots, RLS on both new tables, and no anon/authenticated direct access. A service-role company-insert provisioning test passed and was rolled back. Radius/month are unset for every business. The function hard-locks public rendering/capture off and sends no messages. The full Office test command, 12 focused launch tests, Deno type check, generated build and shared-asset checks passed. Office source deployment and authenticated live owner-preview verification are tracked separately from database installation. See docs/SPRING-LAUNCH-PAGES.md for remaining pre-publication privacy gates.
+
 ## Lead inbox update — October 28, 2026
 
 Owner selected hello@mowmatter.com in Zoho and retained existing sending providers. Zoho's existing Hello group has one active recipient, jcarlson@mowmatter.com; the labeled receiving-address test was reported delivered by Resend. No extra paid mailbox was created.
