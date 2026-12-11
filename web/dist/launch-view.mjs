@@ -26,7 +26,7 @@ export function renderLaunch(target, page, { preview = false, submit } = {}) {
   endorsement.querySelector('.mow-powered-dot').remove();
   for (const placement of [platform.querySelector('.mow-wordmark'), endorsement, footer.querySelector('.mow-wordmark')]) {
     const logo = document.createElement('img');
-    logo.className = 'mow-logo'; logo.src = 'brand-icon.png';
+    logo.className = 'mow-logo'; logo.src = '/brand-icon.png';
     logo.alt = ''; logo.width = 40; logo.height = 40;
     placement.prepend(logo);
   }
@@ -38,22 +38,26 @@ export function renderLaunch(target, page, { preview = false, submit } = {}) {
       if (replacement) element.setAttribute(attribute, replacement);
     }
   }
-  // Region packs use confirmed business ZIPs. Never infer another business's location.
-  if (page.business_zip === '43119') {
+  // Only server-resolved ZIP geography selects a fixed first-party region pack.
+  const regions = new Set(['temperate','southeast','southwest','northwest','coastal-west','mountain-plains','tropical']);
+  const region = regions.has(page.location?.region) ? page.location.region : page.business_zip === '43119' ? 'temperate' : null;
+  if (region) {
+    const local = page.business_zip === '43119';
+    const imageFile = region === 'temperate' ? 'galloway-spring-lawn-v1.jpg' : 'regional-' + region + '-v1.jpg';
     const hero = document.createElement('img');
-    hero.className = 'regional-hero-photo'; hero.src = 'assets/launch/galloway-spring-lawn-v1.jpg';
-    hero.alt = 'AI-generated representative spring lawn and home inspired by Galloway, Ohio; not a customer property.';
+    hero.className = 'regional-hero-photo'; hero.src = '/assets/launch/' + imageFile;
+    hero.alt = 'AI-generated representative spring lawn inspired by ' + (local ? 'Galloway, Ohio' : 'the business’s region') + '; not a customer property.';
     hero.width = 1024; hero.height = 1536; hero.fetchPriority = 'high';
     illustration.replaceWith(hero);
     const art = target.querySelector('.yard-art');
     art.removeAttribute('role'); art.removeAttribute('aria-label');
-    art.querySelector('.art-caption').innerHTML = 'A greener spring starts close to home.<small>AI-generated · Galloway-inspired · Not customer work</small>';
+    art.querySelector('.art-caption').innerHTML = 'A greener spring starts close to home.<small>AI-generated · ' + (local ? 'Galloway-inspired' : 'Region-inspired') + ' · Not customer work</small>';
     const supporting = document.createElement('figure'); supporting.className = 'regional-detail-photo';
-    const photo = document.createElement('img'); photo.src = 'assets/launch/galloway-spring-edge-v1.jpg';
-    photo.alt = 'AI-generated representative spring lawn edge and planting bed inspired by central Ohio.';
+    const photo = document.createElement('img'); photo.src = '/assets/launch/' + (region === 'temperate' ? 'galloway-spring-edge-v1.jpg' : imageFile);
+    photo.alt = 'AI-generated representative lawn and planting bed inspired by the business’s region.';
     photo.width = 1672; photo.height = 941; photo.loading = 'lazy';
     const caption = document.createElement('figcaption');
-    caption.textContent = 'Spring inspiration for Galloway, Ohio. AI-generated representative scene; not a completed job.';
+    caption.textContent = (local ? 'Spring inspiration for Galloway, Ohio. ' : 'Regional spring inspiration. ') + 'AI-generated representative scene; not a completed job.';
     supporting.append(photo, caption); target.querySelector('.interest-intro').append(supporting);
   }
   if (/^https:\/\/pzymmsfjgspvzbivzvkx\.supabase\.co\/storage\/v1\/object\/public\/mow-business-logos\//.test(page.logo_url || '')) {

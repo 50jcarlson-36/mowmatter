@@ -5,7 +5,7 @@ export const validUUID = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-
 export function draftFor(company, input = {}) {
   const radius = input.radius_miles === '' || input.radius_miles == null ? null : Number(input.radius_miles);
   if (radius !== null && (!Number.isFinite(radius) || radius <= 0 || radius > 100)) throw Error('Enter a radius between 0 and 100 miles, or leave it blank.');
-  const zip = text(input.business_zip ?? company.business_zip, 20);
+  const zip = text(input.business_zip || company.business_zip, 20);
   if (zip && !/^[0-9]{5}$/.test(zip)) throw Error('Enter a five-digit business ZIP.');
   const month = text(input.launch_month, 20);
   if (month && !/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month)) throw Error('Choose a valid launch month.');

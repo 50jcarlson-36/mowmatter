@@ -6,6 +6,7 @@ import { createLaunchHandler } from '../supabase/functions/mowmatter-launch/hand
 import { draftFor, interestFrom, noticeVersion } from '../supabase/functions/mowmatter-launch/model.mjs';
 import { launchTheme } from '../web/dist/launch-view.mjs';
 import { renderLaunch } from '../web/dist/launch-view.mjs';
+import { lookupLocation, imageRegion, basePath, validPath, stateNames } from '../supabase/functions/mowmatter-launch/location.mjs';
 
 const companyId = '11111111-1111-4111-8111-111111111111';
 const otherId = '22222222-2222-4222-8222-222222222222';
@@ -146,4 +147,50 @@ test('Galloway imagery uses confirmed ZIP and never becomes a claimed customer j
   assert.equal(target.querySelector('.regional-hero-photo'), null);
   assert.ok(target.querySelector('.yard-art svg'));
   dom.window.close(); delete globalThis.document;
+});
+test('every supported state and territory maps to a fixed regional pack', async () => {
+  const allowed = new Set(['temperate','southeast','southwest','northwest','coastal-west','mountain-plains','tropical']);
+  for (const state of Object.keys(stateNames)) assert(allowed.has(imageRegion({state,latitude:35,longitude:-95})));
+  assert.equal(imageRegion({state:'AZ'}),'southwest'); assert.equal(imageRegion({state:'HI'}),'tropical');
+  const location = await lookupLocation('43119');
+  assert.equal(basePath(company, location),'/ohio/galloway/kelleys-lawn-care');
+  assert(validPath(basePath(company, location)));
+  assert(!validPath('/ohio/galloway/../../private'));
+  assert.equal(await lookupLocation('bad'),null);
+  assert.equal(await lookupLocation('85001',async()=>{throw Error('offline')}),null);
+  assert.equal(await lookupLocation('85001',async()=>({ok:true,json:async()=>({'country abbreviation':'CA','post code':'85001',places:[]})})),null);
+});
+test('only an explicitly confirming owner can publish the saved reviewed snapshot', async () => {
+  const published=[];
+  const location=await lookupLocation('43119');
+  const state=setup({publicEnabled:true,repository:{
+    draft:async()=>({slug:'existing',draft:{business_zip:'43119',headline:'Saved headline'},status:'draft'}),
+    allocatePath:async()=>'/ohio/galloway/kelleys-lawn-care',
+    publish:async(company,snapshot)=>published.push({company,snapshot}),
+  }});
+  for(const token of ['', 'crew']) assert.notEqual((await state.call({action:'publish',company_id:companyId,confirmed:true},token)).status,200);
+  assert.equal((await state.call({action:'publish',company_id:otherId,confirmed:true},'owner')).status,403);
+  assert.equal((await state.call({action:'publish',company_id:companyId},'owner')).status,400);
+  assert.equal(published.length,0);
+  const response=await state.call({action:'publish',company_id:companyId,confirmed:true,draft:{headline:'Unsaved injected headline'}},'owner');
+  assert.equal(response.status,200); assert.equal(published.length,1);
+  assert.equal(published[0].company,companyId); assert.equal(published[0].snapshot.headline,'Saved headline');
+  assert.deepEqual(published[0].snapshot.location,location);
+  assert.equal(published[0].snapshot.public_path,'/ohio/galloway/kelleys-lawn-care');
+  assert(!JSON.stringify(published).includes('Private address'));
+});
+test('unresolved locations cannot publish and owners can take their own page offline', async () => {
+  const offline=[];
+  const state=setup({publicEnabled:true,repository:{unpublish:async company=>offline.push(company)}});
+  assert.equal((await state.call({action:'publish',company_id:companyId,confirmed:true},'owner')).status,400);
+  assert.equal((await state.call({action:'unpublish',company_id:otherId},'owner')).status,403);
+  assert.equal((await state.call({action:'unpublish',company_id:companyId},'owner')).status,200);
+  assert.deepEqual(offline,[companyId]);
+});
+test('privacy deletion remains scoped to a verified owner and business', async () => {
+  const deleted=[];const state=setup({repository:{deleteLead:async(company,lead)=>deleted.push({company,lead})}});
+  assert.equal((await state.call({action:'delete_lead',company_id:companyId,lead_id:submissionId},'crew')).status,403);
+  assert.equal((await state.call({action:'delete_lead',company_id:otherId,lead_id:submissionId},'owner')).status,403);
+  assert.equal((await state.call({action:'delete_lead',company_id:companyId,lead_id:submissionId},'owner')).status,200);
+  assert.deepEqual(deleted,[{company:companyId,lead:submissionId}]);
 });

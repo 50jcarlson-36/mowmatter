@@ -8,6 +8,7 @@
     if (!response.ok) throw Error(result.error || 'Unable to load your launch page.');
     return result;
   }
+  window.MowLaunch = { prepare: (company_id, business_zip) => request({ action: 'save', company_id, draft: { business_zip } }) };
   window.showMowLaunch = async data => {
     const main = document.getElementById('main');
     main.innerHTML = '<section class="card"><h1>Your spring launch page</h1><p role="status">Loading your private draft…</p></section>';
@@ -20,6 +21,37 @@
       stylesheet.rel = 'stylesheet'; stylesheet.href = 'launch-preview.css';
       if (!document.querySelector('link[href="launch-preview.css"]')) document.head.append(stylesheet);
       const form = document.getElementById('launch-settings');
+      form.querySelector('button[disabled]').remove();
+      const publication = document.createElement('section'); publication.className = 'card';
+      publication.innerHTML = '<p class="eyebrow">YOU CHOOSE WHEN TO LAUNCH</p><h2>Your customer share link</h2><p id="launch-location-status"></p><p><a id="launch-share-link" target="_blank" rel="noopener"></a></p><p id="launch-page-state" role="status"></p><label><input id="launch-ready" type="checkbox"> I have reviewed the saved business details, location, imagery, and contact form and want this page to be public.</label><div class="actions"><button type="button" class="button primary" id="launch-publish">Make page live</button><button type="button" class="button" id="launch-unpublish">Take page offline</button></div><p id="launch-publication-status" role="status" aria-live="polite"></p><p>New accounts start with a private draft. Publishing does not send emails, enroll anyone in marketing, or book visits. Regional images are representative, not photographs of your work.</p>';
+      main.querySelector('.card').after(publication);
+      const publishButton = publication.querySelector('#launch-publish'), unpublishButton = publication.querySelector('#launch-unpublish'), ready = publication.querySelector('#launch-ready');
+      let latest = result, dirty = false;
+      const syncPublication = value => {
+        latest = { ...latest, ...value }; ready.checked = false;
+        const path = latest.public_path, link = publication.querySelector('#launch-share-link');
+        link.textContent = path ? 'https://mowmatter.com' + path : '';
+        if (path) link.href = 'https://mowmatter.com' + path; else link.removeAttribute('href');
+        publication.querySelector('#launch-location-status').textContent = path ? 'Your address is ready. Review the page before sharing it.' : 'Add a valid business ZIP and save your draft to choose regional imagery and create your share link automatically.';
+        publication.querySelector('#launch-page-state').textContent = latest.status === 'published' ? 'Live: customers can view this page and submit interest.' : 'Private draft: customers cannot view this page or submit interest.';
+        unpublishButton.hidden = latest.status !== 'published';
+        unpublishButton.style.display = latest.status === 'published' ? '' : 'none';
+        publishButton.textContent = latest.status === 'published' ? 'Publish saved updates' : 'Make page live';
+        publishButton.disabled = true;
+      };
+      ready.onchange = () => { publishButton.disabled = !ready.checked || dirty || !latest.public_path; };
+      form.addEventListener('input', () => { dirty = true; publishButton.disabled = true; publication.querySelector('#launch-publication-status').textContent = 'Save your draft before publishing these changes.'; });
+      const publishAction = async action => {
+        publishButton.disabled = true; unpublishButton.disabled = true;
+        const status = publication.querySelector('#launch-publication-status');
+        try {
+          const changed = await request({ action, company_id: data.company.id, confirmed: ready.checked });
+          syncPublication(changed); status.textContent = action === 'publish' ? 'Your page is now live. No emails were sent.' : 'Your page is private again. No emails were sent.';
+        } catch (error) { status.textContent = error.message; }
+        finally { unpublishButton.disabled = false; }
+      };
+      publishButton.onclick = () => publishAction('publish'); unpublishButton.onclick = () => publishAction('unpublish');
+      syncPublication(result);
       const themeCard = document.createElement('section'); themeCard.className = 'card';
       themeCard.innerHTML = '<p class="eyebrow">YOUR COMPANY THEME</p><h2>Your brand, powered by MowMatter.</h2><p>Your name, logo, and colors flow into this page automatically. Choose a ready-made palette or your own colors in Business settings. The MowMatter branding stays consistent across every business.</p><a class="button" href="settings.html#company-theme">Change company theme</a>';
       main.querySelector('.card').after(themeCard);
@@ -43,6 +75,7 @@
         try {
           const saved = await request({ action: 'save', company_id: data.company.id, draft: values() });
           Object.assign(draft, saved.draft);
+          dirty = false; syncPublication(saved);
           preview();
           status.textContent = 'Private draft saved. Nothing was published or sent.';
         } catch (error) { status.textContent = error.message; }
@@ -61,6 +94,20 @@
             const details = document.createElement('p'); details.textContent = `${lead.email} · ZIP ${lead.zip}`;
             const interest = document.createElement('p'); interest.textContent = lead.service_interest;
             article.append(title, details, interest); target.append(article);
+            const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'button'; remove.textContent = 'Delete this request';
+            remove.onclick = async () => {
+              if (!window.confirm('Permanently delete this interest request from your business?')) return;
+              remove.disabled = true;
+              try { await request({ action: 'delete_lead', company_id: data.company.id, lead_id: lead.id }); article.remove(); }
+              catch (error) { target.textContent = error.message; }
+            };
+            article.append(remove);
+            const exportRequest = document.createElement('button'); exportRequest.type = 'button'; exportRequest.className = 'button'; exportRequest.textContent = 'Export this request';
+            exportRequest.onclick = () => {
+              const url = URL.createObjectURL(new Blob([JSON.stringify(lead, null, 2)], { type: 'application/json' }));
+              const link = document.createElement('a'); link.href = url; link.download = 'interest-request-' + lead.id + '.json'; link.click(); URL.revokeObjectURL(url);
+            };
+            article.append(exportRequest);
           }
           if (!result.leads.length && offset === 0) target.textContent = 'No interest requests yet.';
           offset = result.next_offset;
