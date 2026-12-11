@@ -4,6 +4,7 @@ import { JSDOM } from 'jsdom';
 import { readFileSync } from 'node:fs';
 import { createLaunchHandler } from '../supabase/functions/mowmatter-launch/handler.mjs';
 import { draftFor, interestFrom, noticeVersion } from '../supabase/functions/mowmatter-launch/model.mjs';
+import { launchTheme } from '../web/dist/launch-view.mjs';
 import { renderLaunch } from '../web/dist/launch-view.mjs';
 
 const companyId = '11111111-1111-4111-8111-111111111111';
@@ -114,4 +115,23 @@ test('schema prevents direct client access and makes retries idempotent within e
   assert.match(schema, /mow_launch_interests enable row level security/);
   assert.match(schema, /from public, anon, authenticated/);
   assert.match(schema, /unique \(company_id, submission_id\)/);
+});
+test('company colors theme the entire page while MowMatter endorsement remains fixed', () => {
+  const dom = new JSDOM('<div id="page"></div>'); globalThis.document = dom.window.document;
+  const target = document.getElementById('page');
+  const blue = { ...draftFor(company), primary: '#164d66', accent: '#8fe3d2' };
+  renderLaunch(target, blue, { preview: true });
+  assert.equal(target.style.getPropertyValue('--launch-primary'), '#164d66');
+  assert.equal(target.style.getPropertyValue('--launch-accent'), '#8fe3d2');
+  assert.equal(target.querySelector('.yard-art svg g').getAttribute('fill'), '#164d66');
+  assert.equal(target.querySelectorAll('.mow-platform-bar').length, 1);
+  assert.match(target.querySelector('.mow-powered-badge').textContent, /Powered by MowMatter/);
+  assert.equal(target.querySelector('.mow-footer-brand a').getAttribute('aria-label'), 'Powered by MowMatter');
+  const surface = target.style.getPropertyValue('--launch-surface');
+  renderLaunch(target, { ...blue, primary: '#743d2b' }, { preview: true });
+  assert.notEqual(target.style.getPropertyValue('--launch-surface'), surface);
+  assert.equal(target.querySelectorAll('.mow-platform-bar').length, 1);
+  assert.equal(launchTheme({ primary: 'red;display:none', accent: 'url(https://example.com)' }).primary, '#174d36');
+  assert.equal(launchTheme({ accent: '#fff' }).accent, '#c4f500');
+  dom.window.close(); delete globalThis.document;
 });

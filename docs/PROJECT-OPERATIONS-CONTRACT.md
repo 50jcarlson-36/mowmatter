@@ -1,5 +1,9 @@
 # MowMatter project operations contract
 
+## Company landing-page themes — December 11, 2026
+
+Shared landing-page branding now includes a MowMatter platform bar, header endorsement, and prominent footer. Validated company primary/accent colors drive page surfaces, buttons, borders and illustration colors. Existing company-scoped branding settings gain three palette presets and retain custom colors/logo upload; selecting a preset does not save or send anything. No schema, access policy, or publication control changes. Office tests (21 cases plus legacy scripts), API checks (185 cases), palette behavior, safe theme fallbacks, shared assets and desktop/mobile previews passed locally. Customer pages remain unpublished and capture stays hard-disabled.
+
 ## Business launch-page review — December 11, 2026
 
 Production installation authorized December 11: reusable business-scoped spring pages, owner-only Office editing and standalone authenticated previews, automatic draft provisioning for future businesses. Supabase schema/backfill and launch function installed through the existing 50jcarlson-36 admin browser; connector access was denied. Live database checks found nine businesses/nine private drafts, no published snapshots, RLS on both new tables, and no anon/authenticated direct access. A service-role company-insert provisioning test passed and was rolled back. Radius/month are unset for every business. The function hard-locks public rendering/capture off and sends no messages. The full Office test command, 12 focused launch tests, Deno type check, generated build and shared-asset checks passed. Office source deployment and authenticated live owner-preview verification are tracked separately from database installation. See docs/SPRING-LAUNCH-PAGES.md for remaining pre-publication privacy gates.

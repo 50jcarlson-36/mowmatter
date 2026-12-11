@@ -94,8 +94,20 @@
           "",
         )}<h2>Invoice preferences</h2><label>Thank-you message<textarea name="invoice_note" maxlength="500">${esc(b.invoice_note)}</textarea></label><label>Payment terms / service notes<textarea name="invoice_terms" maxlength="1500">${esc(b.invoice_terms)}</textarea></label><label><input name="auto_invoice" type="checkbox" ${b.auto_invoice ? "checked" : ""}> Automatically create invoices when visits are completed</label><p class="help">Applies to future completed visits with a customer and a price. Existing invoices keep their issued branding. This does not charge a card or enable automatic payment.</p><label><input name="auto_send_invoice" type="checkbox" ${b.auto_send_invoice?"checked":""}> Automatically email newly generated invoices</label><label><input name="invoice_reminders" type="checkbox" ${b.invoice_reminders?"checked":""}> Send up to two outstanding-payment reminders, 7 and 14 days after the due date</label><p class="help">Invoice due date defaults to 14 days after issue. Requires customer email permission. Paid, void, externally settled, canceled and recurring-plan visits are excluded. Provider acceptance is not proof of inbox delivery.</p><p id="branding-status" role="status" aria-live="polite"></p><button class="button primary">Save branding</button></form></section><section class="card"><h2>Customer preview</h2><p class="help">Your business leads. MowMatter appears in the footer.</p><div id="brand-preview"></div></section></div><section class="card"><h2>Customer account links</h2><p>Copy a customer's unique link into your email or text. They sign in with the verified email saved on their customer record.</p><ul class="job-list">${data.customers.map((c) => `<li><div><b>${esc(c.name)}</b><small>${esc(c.email || "Add an email in Customers before sharing")}</small><input aria-label="Account link for ${esc(c.name)}" readonly value="${esc(portal(data.company.id, c.id))}"></div></li>`).join("") || "<li>Add a customer to create their account link.</li>"}</ul></section>`;
       const form = document.getElementById("branding-form");
+      const themes = {
+        meadow: { name: 'Meadow green', primary: '#174d36', accent: '#c4f500' },
+        coastal: { name: 'Coastal blue', primary: '#164d66', accent: '#8fe3d2' },
+        cedar: { name: 'Warm cedar', primary: '#743d2b', accent: '#f1bd63' },
+      };
+      const themePicker = document.createElement('label');
+      themePicker.id = 'company-theme';
+      themePicker.innerHTML = '<span>Company theme</span><select name="theme_preset"><option value="">Current / custom colors</option>' + Object.entries(themes).map(([key, theme]) => '<option value="' + key + '">' + theme.name + '</option>').join('') + '</select>';
+      const themeHelp = document.createElement('p'); themeHelp.className = 'help';
+      themeHelp.textContent = 'Choose a starting palette, or use your own colors below. Your landing page automatically adapts its buttons, backgrounds, and illustration. Save branding to apply it across your business.';
+      form.querySelector('[name="primary"]').closest('.split').before(themePicker, themeHelp);
       const values = () => {
         const f = new FormData(form);
+        f.delete('theme_preset');
         return {
           ...b,
           ...Object.fromEntries(f),
@@ -109,6 +121,13 @@
           values(),
         ));
       form.oninput = paint;
+      form.elements.theme_preset.onchange = () => {
+        const theme = themes[form.elements.theme_preset.value];
+        if (!theme) return;
+        form.elements.primary.value = theme.primary;
+        form.elements.accent.value = theme.accent;
+        paint();
+      };
       paint();
       form.onsubmit = async (e) => {
         e.preventDefault();

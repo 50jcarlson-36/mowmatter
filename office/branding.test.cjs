@@ -35,6 +35,11 @@ const wait = () => new Promise((r) => setTimeout(r, 20));
       .textContent.includes("Real Lawn"),
   );
   assert(!w.document.querySelector(".job-list b b"));
+  f.elements.theme_preset.value = 'coastal';
+  f.elements.theme_preset.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.equal(f.elements.primary.value, '#164d66');
+  assert.equal(f.elements.accent.value, '#8fe3d2');
+  assert.equal(saved, undefined, 'Choosing a palette must not save or send anything');
   f.elements.name.value = "New Lawn";
   f.elements.primary.value = "#ffffff";
   f.dispatchEvent(new w.Event("input", { bubbles: true }));

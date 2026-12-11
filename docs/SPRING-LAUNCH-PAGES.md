@@ -14,6 +14,10 @@ Owner previews require a verified account and current owner membership checked o
 
 Business branding supplies name and validated colors. Only whitelisted logo-storage URLs are eligible. Radius, public area label, and launch month are explicit draft fields; they are never inferred from another business. Public wording describes interest, not an approved directory listing, appointment, quote, or guaranteed service availability. Captured ZIPs are not rejected against an approximate radius: the owner confirms actual coverage before booking.
 
+## Company themes and MowMatter branding
+
+The shared renderer derives background, panel, border, button, accent, and illustration colors from each company's validated primary/accent colors. Button contrast is calculated automatically. MowMatter has a fixed platform bar, visible Powered by MowMatter header badge, and prominent branded footer; the lawn-care business remains clearly identified as the service provider. Business settings offers Meadow green, Coastal blue, and Warm cedar starting palettes, alongside custom colors and logo upload. Choosing a preset only updates the unsaved form; Save branding applies the existing company-scoped settings. No new data permissions or backend fields are required. The Launch page links directly to these company-theme controls. Both review copies and live previews use the same renderer.
+
 ## Capture and separation
 
 The server resolves the published slug to its company; a submitted company ID is ignored. Leads are stored in `mow_launch_interests`, separate from the shared homeowner marketplace and from booked customers. Both new tables have RLS enabled and no direct anon/authenticated grants. The edge service checks current owner membership before company-scoped reads or saves. Provider credentials remain server-side. Public responses never return lead records or private draft fields.

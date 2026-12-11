@@ -20,6 +20,9 @@
       stylesheet.rel = 'stylesheet'; stylesheet.href = 'launch-preview.css';
       if (!document.querySelector('link[href="launch-preview.css"]')) document.head.append(stylesheet);
       const form = document.getElementById('launch-settings');
+      const themeCard = document.createElement('section'); themeCard.className = 'card';
+      themeCard.innerHTML = '<p class="eyebrow">YOUR COMPANY THEME</p><h2>Your brand, powered by MowMatter.</h2><p>Your name, logo, and colors flow into this page automatically. Choose a ready-made palette or your own colors in Business settings. The MowMatter branding stays consistent across every business.</p><a class="button" href="settings.html#company-theme">Change company theme</a>';
+      main.querySelector('.card').after(themeCard);
       const standalone = document.createElement('a');
       standalone.className = 'button';
       standalone.href = 'launch-review.html?business=' + encodeURIComponent(data.company.id);
