@@ -38,6 +38,24 @@ export function renderLaunch(target, page, { preview = false, submit } = {}) {
       if (replacement) element.setAttribute(attribute, replacement);
     }
   }
+  // Region packs use confirmed business ZIPs. Never infer another business's location.
+  if (page.business_zip === '43119') {
+    const hero = document.createElement('img');
+    hero.className = 'regional-hero-photo'; hero.src = 'assets/launch/galloway-spring-lawn-v1.jpg';
+    hero.alt = 'AI-generated representative spring lawn and home inspired by Galloway, Ohio; not a customer property.';
+    hero.width = 1024; hero.height = 1536; hero.fetchPriority = 'high';
+    illustration.replaceWith(hero);
+    const art = target.querySelector('.yard-art');
+    art.removeAttribute('role'); art.removeAttribute('aria-label');
+    art.querySelector('.art-caption').innerHTML = 'A greener spring starts close to home.<small>AI-generated · Galloway-inspired · Not customer work</small>';
+    const supporting = document.createElement('figure'); supporting.className = 'regional-detail-photo';
+    const photo = document.createElement('img'); photo.src = 'assets/launch/galloway-spring-edge-v1.jpg';
+    photo.alt = 'AI-generated representative spring lawn edge and planting bed inspired by central Ohio.';
+    photo.width = 1672; photo.height = 941; photo.loading = 'lazy';
+    const caption = document.createElement('figcaption');
+    caption.textContent = 'Spring inspiration for Galloway, Ohio. AI-generated representative scene; not a completed job.';
+    supporting.append(photo, caption); target.querySelector('.interest-intro').append(supporting);
+  }
   if (/^https:\/\/pzymmsfjgspvzbivzvkx\.supabase\.co\/storage\/v1\/object\/public\/mow-business-logos\//.test(page.logo_url || '')) {
     const logo = document.createElement('img');
     logo.src = page.logo_url; logo.alt = ''; logo.width = 48; logo.height = 48;

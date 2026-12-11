@@ -1,5 +1,7 @@
 # MowMatter project operations contract
 
+Regional imagery update: confirmed ZIP 43119 uses two Galloway-inspired photorealistic spring scenes generated as representative imagery. Visible captions distinguish these from real client work. Generic/unconfirmed regions retain the illustration. The original MowMatter logo remains unchanged, forms stay disabled, and pages stay unpublished. Office tests (22 cases plus legacy scripts), API checks (185 cases), asset checks, and desktop/mobile review passed locally.
+
 Logo correction: landing pages use the existing original `web/dist/brand-icon.png` in the platform bar, endorsement badge, and footer. The same bytes are mirrored into Office and the legacy root. Self-contained review copies embed this original asset. No generated substitute or recoloring; company colors never alter the MowMatter logo. Publication and email holds remain in effect.
 
 ## Company landing-page themes — December 11, 2026

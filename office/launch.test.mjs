@@ -135,3 +135,15 @@ test('company colors theme the entire page while MowMatter endorsement remains f
   assert.equal(launchTheme({ accent: '#fff' }).accent, '#c4f500');
   dom.window.close(); delete globalThis.document;
 });
+test('Galloway imagery uses confirmed ZIP and never becomes a claimed customer job', () => {
+  const dom = new JSDOM('<div id="page"></div>'); globalThis.document = dom.window.document;
+  const target = document.getElementById('page');
+  renderLaunch(target, { ...draftFor(company), business_zip: '43119' }, { preview: true });
+  assert.match(target.querySelector('.regional-hero-photo').src, /galloway-spring-lawn-v1.jpg$/);
+  assert.match(target.querySelector('.regional-detail-photo').textContent, /AI-generated representative scene; not a completed job/);
+  assert.equal(target.querySelector('button').disabled, true);
+  renderLaunch(target, { ...draftFor(company), business_zip: '90210' }, { preview: true });
+  assert.equal(target.querySelector('.regional-hero-photo'), null);
+  assert.ok(target.querySelector('.yard-art svg'));
+  dom.window.close(); delete globalThis.document;
+});

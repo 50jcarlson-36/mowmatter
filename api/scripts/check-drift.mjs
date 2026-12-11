@@ -3,6 +3,12 @@ import { dirname, resolve } from "node:path";
 const root = resolve(import.meta.dirname, "../..");
 // Canonical sources are copied only because each service deploys independently.
 const copies = [
+  ...["galloway-spring-lawn-v1.jpg", "galloway-spring-edge-v1.jpg"].flatMap(
+    (name) => [
+      ["web/dist/assets/launch/" + name, "office/dist/assets/launch/" + name],
+      ["web/dist/assets/launch/" + name, "assets/launch/" + name],
+    ],
+  ),
   ["web/dist/brand-icon.png", "office/dist/brand-icon.png"],
   ["web/dist/brand-icon.png", "brand-icon.png"],
   ["web/dist/launch-view.mjs", "office/dist/launch-view.mjs"],

@@ -28,6 +28,8 @@ Capture has size limits, validation, honeypot/minimum elapsed-time checks, a ser
 
 ## Kelley review evidence
 
+The confirmed ZIP 43119 selects a Galloway-inspired spring image pack: a photorealistic front-lawn hero and supporting lawn-edge scene, both generated with the built-in image tool. These are fictional representative scenes, not verified photographs of Galloway properties or Kelley’s completed work; visible captions and alt text say so. Assets are first-party, mirrored across deployments, and embedded into the offline review copy. No image is selected from private addresses. Unmapped ZIPs retain the generic illustration rather than inheriting Galloway imagery. New region packs can follow the same confirmed-location mapping. Company logos remain unchanged.
+
 Verified December 11, 2026: business ID `dcf57860-ee40-4311-a61f-dd49e4fb5a90`, account confirmed and company created, zero customers/service plans/visits, no growth registration, business ZIP unset. Customer reply states Galloway, Ohio 43119 and preparation for spring. Radius and launch month are unknown. The local preview uses the confirmed name/general area and existing green brand colors, with radius/month left blank. The private street address is deliberately excluded.
 
 Production private draft now also records the confirmed public area Galloway, Ohio and ZIP 43119; the company’s underlying business settings were not changed. Radius and launch month remain unset.

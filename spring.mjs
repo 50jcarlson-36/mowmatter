@@ -13,7 +13,7 @@ async function request(body) {
 }
 try {
   if (local && ['kelley', 'example'].includes(review)) {
-    const page = review === 'kelley' ? { business_name: 'Kelley’s Lawn Care', area_label: 'Galloway, Ohio · 43119', primary: '#174d36', accent: '#c4f500' } : { business_name: 'Your Lawn Care Business', area_label: '', primary: '#174d36' };
+    const page = review === 'kelley' ? { business_name: 'Kelley’s Lawn Care', area_label: 'Galloway, Ohio · 43119', business_zip: '43119', primary: '#174d36', accent: '#c4f500' } : { business_name: 'Your Lawn Care Business', area_label: '', primary: '#174d36' };
     renderLaunch(target, { ...page, headline: 'A fresh start for your yard this spring.', introduction: 'Tell us what your yard needs. We’re gathering local interest as we prepare our spring schedule.', radius_miles: null, launch_month: '' }, { preview: true });
   } else {
     if (!slug || !/^[a-z0-9][a-z0-9-]{2,79}$/.test(slug)) throw Error('This spring page is not available.');
