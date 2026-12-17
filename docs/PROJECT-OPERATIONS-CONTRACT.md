@@ -2,7 +2,7 @@
 
 ## Native and PWA app plan — December 17, 2026
 
-Plan only, with nothing built: [APP-PLATFORM-PLAN.md](APP-PLATFORM-PLAN.md) proposes one Expo SDK 58 / Expo UI codebase. It would produce a Pro app (business and crew) and a Home app (homeowners), each also shipped as a PWA. It also proposes first-class multi-property customers and timed approvals: an add-on cutoff before each visit, an on-site proposal window, and quote expiry. Timeouts never approve charges. Crew remains a responsive website until a store release is verified. Owner decisions are listed in section 11 of the plan.
+Plan only, with nothing built: [APP-PLATFORM-PLAN.md](APP-PLATFORM-PLAN.md) proposes one Expo SDK 58 / Expo UI codebase. It would produce a Pro app (business and crew) and a Home app (homeowners), each also shipped as a PWA. It also proposes first-class multi-property customers and timed approvals: an add-on cutoff before each visit, an on-site proposal window, and quote expiry. Timeouts never approve charges. Crew remains a responsive website until a store release is verified. Owner decided on December 17, 2026 to ship two store apps: Pro (business and crew) and Home (customers). The remaining decisions are in section 11 of the plan.
 
 ## Automatic private pages and owner publication — December 11, 2026
 

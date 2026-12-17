@@ -25,7 +25,7 @@ Why two apps rather than one or three:
 - Owners often mow too, so owner and crew share one app and switch by role. This matches the existing `mow_crew_members.role` model.
 - Both variants come from the same code (`APP_VARIANT` in `app.config.ts`), so the extra cost is listing and review overhead, not code.
 
-The alternatives are three apps (separate Crew and Business) or one app for everyone. Section 11 lists this as a decision for the owner.
+**Owner decision, December 17, 2026: two store apps (Pro and Home).**
 
 ## 3. Technology
 
@@ -197,7 +197,7 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 
 ## 11. Decisions needed from the owner
 
-1. **App split**: two store apps (recommended: Pro for business and crew, and Home), three apps, or one?
+1. ~~App split~~ **Decided December 17, 2026: two store apps.** MowMatter Pro serves owners, office staff and crew (role chosen after sign-in). MowMatter Home serves customers.
 2. **Default cutoff**: 6:00 PM the day before (recommended), or a number of hours before the visit?
 3. **On-site response window** default: 20 minutes?
 4. **Customer-added catalog add-ons**: confirmed automatically at the owner's catalog price (recommended), or held for owner review each time?
