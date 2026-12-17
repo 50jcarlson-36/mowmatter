@@ -121,7 +121,7 @@ Rules for this window:
 - The window also **closes early if the crew arrives or starts the job** before the halfway point, whichever comes first.
 - The fraction is a company setting with a default of 0.5. A **minimum window** (default 10 minutes) prevents an offer that would expire almost immediately. If halfway is shorter than that, the offer is not sent, or it waits for the next visit.
 - The home app shows a banner such as **"28 min left to add edging to today's visit"** with a live countdown, plus the offered services at catalog prices.
-- **The owner reviews every customer acceptance** (owner decision, December 17, 2026). Accepting inside the window only moves the add-on to `customer_accepted`. Nothing is charged or added to the crew's work until the owner confirms it.
+- **The owner reviews every customer acceptance by default** (owner decision, December 17, 2026). A company setting, **`addon_owner_review`**, controls this: `every_addon` (default) or `automatic`. In `automatic` mode, an acceptance at catalog price is confirmed immediately. The owner changes it in Office (web) and in the Pro app's Catalog and windows screen. The server reads it inside the confirm RPC, so no client can skip review. Each change is logged with who made it and when. The rest of this list describes the default mode. Accepting inside the window only moves the add-on to `customer_accepted`. Nothing is charged or added to the crew's work until the owner confirms it.
   - The owner gets an urgent push in the Pro app with **Confirm** and **Decline**, and the Today screen shows a queue of pending acceptances, the soonest visit first.
   - After the owner confirms, the add-on shows up in the crew app as **"Added by customer"**, with its planned minutes, and later stops on the route are pushed back by those minutes. Until then the crew sees **"Customer accepted, waiting for owner"** and does not do the work.
   - If the owner hasn't confirmed by the time the crew completes the job, the add-on is **not done that visit** and nothing is charged. The owner can still confirm it for the **next visit**, and the customer is told which visit it moved to.
@@ -152,8 +152,8 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 
 ### Schema additions
 
-- **`mow_owner_settings`**: `offer_window_fraction` (default `0.5`), `offer_min_window_minutes` (default 10), `approach_offer_fallback_minutes` (default 15, used until arrival estimates exist), `onsite_response_minutes` (default 20), `quote_default_days`, `allow_customer_skips`, `crew_custom_pricing`.
-- **`mow_addon_catalog`**: `company_id`, `service`, `price_cents` (or size tiers), `planned_minutes`, `customer_selectable`, `crew_selectable`, `requires_owner_review` (default true, following the owner's decision; kept as a setting so it can be relaxed per item later), `active`.
+- **`mow_owner_settings`**: `addon_owner_review` (`every_addon` default | `automatic`), `offer_window_fraction` (default `0.5`), `offer_min_window_minutes` (default 10), `approach_offer_fallback_minutes` (default 15, used until arrival estimates exist), `onsite_response_minutes` (default 20), `quote_default_days`, `allow_customer_skips`, `crew_custom_pricing`.
+- **`mow_addon_catalog`**: `company_id`, `service`, `price_cents` (or size tiers), `planned_minutes`, `customer_selectable`, `crew_selectable`, `requires_owner_review` (per-item override: forces review even when the company setting is `automatic`), `active`.
 - **`mow_crew_jobs`**: `estimated_arrival_at`, `estimate_source` (`scheduled` | `route_estimate`), `estimate_updated_at`.
 - **`mow_visit_addons`**: `job_id`, `property_id`, `catalog_id`, `price_cents` snapshot, `planned_minutes`, `state` (`offered` | `customer_accepted` | `owner_confirmed` | `owner_declined` | `moved_to_next_visit` | `expired`), `owner_reviewed_by`, `owner_reviewed_at`, `added_by`, timestamps.
 - **`mow_approval_requests`**: one inbox for kinds `ai_recommendation`, `approaching_offer`, `onsite_proposal`, `quote` and `plan_change`. Fields: `property_id`, `job_id`, `offered_at`, `estimated_arrival_at` (snapshot), `deadline_at`, `state` (`open` | `approved` | `declined` | `expired` | `withdrawn`), `source_id`, `responded_by`, `responded_at`. It links to the existing quote and proposal rows instead of replacing them.
@@ -167,7 +167,7 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 - **Customers → Properties**: profile, properties, plan per property, history, photos, and access notes (private).
 - **Schedule and routes**: week view, move or skip visits, re-plan.
 - **Approvals**: customer acceptances waiting for owner confirmation (soonest visit first, with urgent push), crew proposals, open quotes and expired items to follow up.
-- **Catalog and windows**: add-on prices and minutes, the offer window fraction (default halfway), the minimum window, and on-site window minutes.
+- **Catalog and windows**: the owner-review switch (review every add-on, or confirm automatically), add-on prices and minutes, the offer window fraction (default halfway), the minimum window, and on-site window minutes.
 - **Team**: invite crew, set roles, revoke devices.
 - **Money**: invoices, payments and payouts. Plan upgrades stay on the web (see section 9).
 - Launch page, growth and branding stay on the web office for now.
@@ -219,6 +219,6 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 1. ~~App split~~ **Decided December 17, 2026: two store apps.** MowMatter Pro serves owners, office staff and crew (role chosen after sign-in). MowMatter Home serves customers.
 2. ~~Default cutoff~~ **Decided December 17, 2026:** halfway between the offer and the estimated visit time, triggered by AI-recommended add-ons or the "N stops away" notice. Until drive-time arrival estimates exist, "stops away" offers use a fixed 15-minute window (decided the same day). Still open: the drive-time source for arrival estimates.
 3. **On-site response window** default: 20 minutes?
-4. ~~Customer-added catalog add-ons~~ **Decided December 17, 2026: the owner reviews each one.** No charge or crew work happens until the owner confirms. If the owner doesn't confirm before the visit is done, the add-on can be confirmed for the next visit instead.
+4. ~~Customer-added catalog add-ons~~ **Decided December 17, 2026: the owner reviews each one by default**, with a company setting in Office and the Pro app to switch to automatic confirmation. No charge or crew work happens until the owner confirms. If the owner doesn't confirm before the visit is done, the add-on can be confirmed for the next visit instead.
 5. **Multi-property billing default**: one invoice per property, or one consolidated invoice?
 6. **Scheduler for locking and reminders**: Supabase `pg_cron` (recommended, no new paid service) or a Render cron job?
