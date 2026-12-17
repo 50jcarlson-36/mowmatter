@@ -121,7 +121,11 @@ Rules for this window:
 - The window also **closes early if the crew arrives or starts the job** before the halfway point, whichever comes first.
 - The fraction is a company setting with a default of 0.5. A **minimum window** (default 10 minutes) prevents an offer that would expire almost immediately. If halfway is shorter than that, the offer is not sent, or it waits for the next visit.
 - The home app shows a banner such as **"28 min left to add edging to today's visit"** with a live countdown, plus the offered services at catalog prices.
-- When the customer approves, the add-on is attached to the visit and shows up in the crew app as **"Added by customer"**, with its planned minutes. Later stops on the route are pushed back by those minutes.
+- **The owner reviews every customer acceptance** (owner decision, December 17, 2026). Accepting inside the window only moves the add-on to `customer_accepted`. Nothing is charged or added to the crew's work until the owner confirms it.
+  - The owner gets an urgent push in the Pro app with **Confirm** and **Decline**, and the Today screen shows a queue of pending acceptances, the soonest visit first.
+  - After the owner confirms, the add-on shows up in the crew app as **"Added by customer"**, with its planned minutes, and later stops on the route are pushed back by those minutes. Until then the crew sees **"Customer accepted, waiting for owner"** and does not do the work.
+  - If the owner hasn't confirmed by the time the crew completes the job, the add-on is **not done that visit** and nothing is charged. The owner can still confirm it for the **next visit**, and the customer is told which visit it moved to.
+  - The customer sees each step: "Accepted, waiting for confirmation", then "Confirmed for today", "Moved to your next visit" or "Declined by the company".
 - After the deadline, the offer expires with no charge. The customer can still ask for the service on the next visit.
 - Messages: push first. SMS only with the existing route-notice consent, inside the 8 AM–8 PM business-time-zone quiet hours. Each trigger sends at most once per visit, using the existing atomic claim.
 
@@ -131,7 +135,7 @@ Rules for this window:
 
 - A crew member spots extra work, takes a photo and sends a proposal from the catalog (or a custom price if the owner allows crew pricing).
 - The customer gets a **time-sensitive push** with a short window: the company default is **20 minutes**, configurable from 5 to 60.
-- **Approve** adds the work to today's visit through the existing `confirm_addon` path. **No answer or Decline** means the crew moves on and the proposal turns into a normal quote for the next visit.
+- **Approve** sends the proposal to the owner for review, the same as in 6.1, and the owner's confirmation adds the work through the existing `confirm_addon` path. **No answer or Decline** means the crew moves on and the proposal turns into a normal quote for the next visit.
 - The crew app shows the same countdown and the result live.
 
 ### 6.3 Owner quotes and plan changes
@@ -149,9 +153,9 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 ### Schema additions
 
 - **`mow_owner_settings`**: `offer_window_fraction` (default `0.5`), `offer_min_window_minutes` (default 10), `approach_offer_fallback_minutes` (default 15, used until arrival estimates exist), `onsite_response_minutes` (default 20), `quote_default_days`, `allow_customer_skips`, `crew_custom_pricing`.
-- **`mow_addon_catalog`**: `company_id`, `service`, `price_cents` (or size tiers), `planned_minutes`, `customer_selectable`, `crew_selectable`, `requires_owner_review`, `active`.
+- **`mow_addon_catalog`**: `company_id`, `service`, `price_cents` (or size tiers), `planned_minutes`, `customer_selectable`, `crew_selectable`, `requires_owner_review` (default true, following the owner's decision; kept as a setting so it can be relaxed per item later), `active`.
 - **`mow_crew_jobs`**: `estimated_arrival_at`, `estimate_source` (`scheduled` | `route_estimate`), `estimate_updated_at`.
-- **`mow_visit_addons`**: `job_id`, `property_id`, `catalog_id`, `price_cents` snapshot, `planned_minutes`, `state` (`added` | `removed` | `confirmed` | `rejected`), `added_by`, timestamps.
+- **`mow_visit_addons`**: `job_id`, `property_id`, `catalog_id`, `price_cents` snapshot, `planned_minutes`, `state` (`offered` | `customer_accepted` | `owner_confirmed` | `owner_declined` | `moved_to_next_visit` | `expired`), `owner_reviewed_by`, `owner_reviewed_at`, `added_by`, timestamps.
 - **`mow_approval_requests`**: one inbox for kinds `ai_recommendation`, `approaching_offer`, `onsite_proposal`, `quote` and `plan_change`. Fields: `property_id`, `job_id`, `offered_at`, `estimated_arrival_at` (snapshot), `deadline_at`, `state` (`open` | `approved` | `declined` | `expired` | `withdrawn`), `source_id`, `responded_by`, `responded_at`. It links to the existing quote and proposal rows instead of replacing them.
 - **RPCs**: `request_visit_addon`, `remove_visit_addon`, `respond_to_approval`. Each checks `now() < deadline` and the caller's property role inside the transaction.
 - **Expiry and locking**: lazy. A row past its deadline reads as expired and cannot be acted on. Offers are created at the trigger, by the yard-offer send and the route-notice worker. A small scheduled job (Supabase `pg_cron` calling the API) only sends a reminder at about 75% of the window and closes offers when a crew starts a job. The contract favours no new paid workers; pg_cron is included with Supabase, but **confirm this choice** before building.
@@ -162,7 +166,7 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 - **Today**: routes by crew, jobs locking soon, **approvals waiting** with countdowns, and today's add-on revenue.
 - **Customers → Properties**: profile, properties, plan per property, history, photos, and access notes (private).
 - **Schedule and routes**: week view, move or skip visits, re-plan.
-- **Approvals**: crew proposals that need owner review (if `requires_owner_review`), open quotes and expired items to follow up.
+- **Approvals**: customer acceptances waiting for owner confirmation (soonest visit first, with urgent push), crew proposals, open quotes and expired items to follow up.
 - **Catalog and windows**: add-on prices and minutes, the offer window fraction (default halfway), the minimum window, and on-site window minutes.
 - **Team**: invite crew, set roles, revoke devices.
 - **Money**: invoices, payments and payouts. Plan upgrades stay on the web (see section 9).
@@ -215,6 +219,6 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 1. ~~App split~~ **Decided December 17, 2026: two store apps.** MowMatter Pro serves owners, office staff and crew (role chosen after sign-in). MowMatter Home serves customers.
 2. ~~Default cutoff~~ **Decided December 17, 2026:** halfway between the offer and the estimated visit time, triggered by AI-recommended add-ons or the "N stops away" notice. Until drive-time arrival estimates exist, "stops away" offers use a fixed 15-minute window (decided the same day). Still open: the drive-time source for arrival estimates.
 3. **On-site response window** default: 20 minutes?
-4. **Customer-added catalog add-ons**: confirmed automatically at the owner's catalog price (recommended), or held for owner review each time?
+4. ~~Customer-added catalog add-ons~~ **Decided December 17, 2026: the owner reviews each one.** No charge or crew work happens until the owner confirms. If the owner doesn't confirm before the visit is done, the add-on can be confirmed for the next visit instead.
 5. **Multi-property billing default**: one invoice per property, or one consolidated invoice?
 6. **Scheduler for locking and reminders**: Supabase `pg_cron` (recommended, no new paid service) or a Render cron job?
