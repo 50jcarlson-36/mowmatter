@@ -1,5 +1,9 @@
 # MowMatter project operations contract
 
+## Native and PWA app plan — December 17, 2026
+
+Plan only, with nothing built: [APP-PLATFORM-PLAN.md](APP-PLATFORM-PLAN.md) proposes one Expo SDK 58 / Expo UI codebase. It would produce a Pro app (business and crew) and a Home app (homeowners), each also shipped as a PWA. It also proposes first-class multi-property customers and timed approvals: an add-on cutoff before each visit, an on-site proposal window, and quote expiry. Timeouts never approve charges. Crew remains a responsive website until a store release is verified. Owner decisions are listed in section 11 of the plan.
+
 ## Automatic private pages and owner publication — December 11, 2026
 
 Owner authorized deployment of a self-service Make page live option, superseding the earlier hard-disabled publication gate. Pages still start as private drafts; no existing page is to be published by installation. New workspace setup collects a business ZIP and prepares the private page after creating the company. Existing company branding supplies name/logo/colors; server-resolved ZIP geography selects one of seven first-party regional photo packs. These are shared representative AI-generated images, not uniquely generated client-work photographs. Unknown locations require owner completion rather than guessing. Public paths use /state/city/business; duplicate names receive a deterministic suffix. Kelley’s reserved path is /ohio/galloway/kelleys-lawn-care.

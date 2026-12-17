@@ -1,0 +1,205 @@
+# MowMatter apps plan — PWA, iOS and Android (Expo + Expo UI)
+
+Status: **plan only, December 17, 2026.** Nothing here is built or released. Native apps must not be described as available until a store release is verified (see the operations contract).
+
+## 1. Goals
+
+- One codebase serves the **PWA, iOS and Android** for three audiences:
+  1. **Businesses** (owner and office staff): daily operations on mobile; heavy admin stays on web.
+  2. **Crews**: sign in, see today's route, run jobs, take photos, propose add-ons.
+  3. **End customers** (homeowners, landlords, property managers): manage **one or more properties**, approve work, pay.
+- **Timed approvals**, like a grocery app's "you have until 6 PM to add items to your order": customers can add services to an upcoming visit until a cutoff. Crew proposals made on site get a short response window.
+- Reuse what exists. That includes Supabase auth and RLS, the Render API (`api/`), the quote, add-on and recurring-authorization RPCs, customer progress dispatch, SMS consent and quiet hours, and Stripe Connect.
+
+## 2. Recommended app split
+
+One Expo monorepo produces **two store apps** and **two web builds** that cover all **three experiences**:
+
+| Build | Who | Store name (working) | Web (PWA) |
+|---|---|---|---|
+| `pro` variant | Owners, office staff, crew. The experience is chosen by role after sign-in. | MowMatter Pro | `crew.mowmatter.com` first, later replaces `office.mowmatter.com` |
+| `home` variant | Homeowners and property managers | MowMatter | `my.mowmatter.com` (new subdomain; needs a careful DNS change, see contract) |
+
+Why two apps rather than one or three:
+- Homeowners should never see a business or crew sign-in, and store listings and screenshots differ by audience.
+- Owners often mow too, so owner and crew share one app and switch by role. This matches the existing `mow_crew_members.role` model.
+- Both variants come from the same code (`APP_VARIANT` in `app.config.ts`), so the extra cost is listing and review overhead, not code.
+
+The alternatives are three apps (separate Crew and Business) or one app for everyone. Section 11 lists this as a decision for the owner.
+
+## 3. Technology
+
+- **Expo SDK 58** (current stable; `expo` 58.1.x, `expo-router` 58.1.x on npm as of today). Pin versions; upgrade one SDK at a time.
+- **Expo Router** for file-based routes on all three platforms, using `web.output: "static"` for the PWA, a service worker and a manifest. The existing crew site already ships `manifest.webmanifest` and `sw.js`, so reuse its icons.
+- **Expo UI (`@expo/ui` 58.2.0)**:
+  - `@expo/ui` **universal** components: `Host`, `Column`, `Row`, `List`, `ListItem`, `Button`, `TextInput`, `Picker`, `Switch`, `Checkbox`, `BottomSheet`, `Collapsible`, `FieldGroup`, `Icon`. I checked the package contents: each has `.ios` (SwiftUI), `.android` (Compose) and a default React Native Web implementation, so the same screens run in the PWA.
+  - Platform-only extras through `@expo/ui/swift-ui` and `@expo/ui/jetpack-compose` (native date pickers, context menus), always behind a `.web.tsx` fallback.
+  - Keep a thin `packages/ui` wrapper (MOW MATTER tokens, `CountdownBadge`, `PropertySwitcher`, `ApprovalCard`) so Expo UI API changes stay in one place.
+- Device modules: `expo-camera` / `expo-image-picker` (job photos), `expo-location` (on-the-way notices; foreground by default), `expo-notifications` (push), `expo-secure-store` (sessions), `expo-local-authentication` (Face ID/fingerprint unlock), `expo-sqlite` (offline route cache for crew). Maps use `expo-maps` on native and a web map component in the PWA.
+- **Data**: `supabase-js` with sessions in SecureStore (localStorage on web), generated types (`supabase gen types`). Writes that involve money, approval or time go through existing or new **RPCs or API endpoints**, never direct table writes.
+- **Delivery**: EAS Build, EAS Submit, and EAS Update for over-the-air JS fixes. Web exports deploy to the existing Render static services.
+
+### Repository layout (proposed)
+
+```
+apps/expo/                 Expo app (both variants)
+  app/(auth)/              sign-in, invite accept, OTP
+  app/(business)/          owner/office screens        [pro]
+  app/(crew)/              crew screens                [pro]
+  app/(customer)/          homeowner screens           [home]
+  app.config.ts            APP_VARIANT = pro | home
+packages/core/             API client, generated DB types, approval-window logic (pure, unit-tested)
+packages/ui/               Expo UI wrappers + design tokens
+api/, supabase/            unchanged locations; new endpoints and migrations land here
+office/, crew/             legacy web stays live until parity, then redirect
+```
+
+## 4. Sign-in and roles
+
+| Role | How they get in | Can see |
+|---|---|---|
+| Owner | Email, Google, **Sign in with Apple** (required on iOS when Google is offered) | Their company |
+| Office | Invited by owner | Company, without billing or ownership settings |
+| Crew | Owner invites by SMS or email. The crew member opens the link or enters a 6-digit code, confirms by phone or email one-time code, and can then unlock with Face ID or fingerprint on that device. Owner can revoke any device or person. | **Only assigned jobs** (existing crew-scope rules) and the access notes for those properties |
+| Customer | Magic link from an invoice, quote or visit notice, or Google or Apple sign-in | Properties linked to them through `mow_customer_access` / `mow_property_contacts`, across every company that serves them |
+
+Notes:
+- The app stores require **in-app account deletion** when accounts can be created in the app. Wire it to the existing compliance request flow.
+- A crew member's session never exposes other customers' gate codes. Property access notes are returned only for jobs assigned to that crew member on that day.
+
+## 5. Multiple addresses per customer
+
+Today `mow_customers.address/city/lat/lng` holds one address, and jobs copy the address text. The plan adds **properties** as a first-class record.
+
+### New tables
+
+- **`mow_properties`**: `id`, `company_id`, `customer_id` (billing owner), `label` ("Home", "Oak St rental"), `line1`, `line2`, `city`, `state`, `zip`, `latitude`, `longitude`, `timezone`, `lot_sqft`, `active`, `created_at`, `updated_at`.
+- **`mow_property_access`**: `property_id`, `gate_code`, `pets`, `access_notes`, `hazards`. Kept separate because only owners, office staff and that day's assigned crew can read it.
+- **`mow_property_contacts`**: `property_id`, `user_id`, `role` (`owner` | `approver` | `viewer`). This covers a landlord who approves spending while a tenant only sees the schedule, or a spouse added as approver.
+
+### Changes to existing tables (additive, nullable first)
+
+Add `property_id` to `mow_crew_jobs`, `mow_service_plans`, `mow_homeowner_subscriptions`, `mow_customer_quotes`, `mow_visit_proposals`, `mow_yard_assessments`, `mow_yard_offers`, `mow_customer_invoices` and `mow_dispatch_routes` stops.
+
+### Migration
+
+1. Create one property per existing customer from the customer's current address, then backfill `property_id` on related rows by `customer_id`.
+2. Keep writing the legacy address columns as mirrors until the legacy office and crew sites are retired.
+3. Make `property_id` `NOT NULL` on new jobs and plans after the backfill is verified.
+
+### Behaviour
+
+- Each property has its **own plan, schedule, price and add-on window**. A customer with three properties sees three schedules.
+- Invoicing is a company setting: one invoice per property, or one consolidated monthly invoice with a line per property.
+- Customer app: the **property switcher** sits at the top, with an "All properties" overview. "Add a property" sends a service request to the company, which the owner quotes or accepts. Nothing is scheduled automatically.
+- Across companies: one homeowner may use different companies at different addresses. The home app groups by property and shows the company on each card. Merging the same physical address across companies is a later phase.
+
+## 6. Timed approvals
+
+Three kinds of approval, one set of rules.
+
+### 6.1 Add-on window for upcoming visits (the "add to your order" flow)
+
+- Every scheduled visit gets an **`edit_cutoff_at`**, computed from company settings in the **property's time zone**:
+  - `day_before_at` (default: **6:00 PM the day before**), or
+  - `hours_before` (for example, 12 hours before the scheduled time).
+- Before the cutoff the customer can:
+  - add services from the owner's **add-on catalog** at the owner's prices (edging, weed pull, leaf cleanup, hedge trim, and so on);
+  - remove add-ons they added;
+  - leave a note;
+  - skip the visit, if the company allows skips.
+- The home app shows a banner such as **"14h 22m left to add services to Thursday's mow"** with a live countdown.
+- **At the cutoff** the visit locks. The route for that day is re-planned with the added minutes, and the crew app shows the add-ons highlighted as "Added by customer". After the lock, requests become "Ask for next visit" or "Message the company".
+- Reminders go out at T−24h and T−2h before the cutoff by push. SMS is sent only when the existing SMS consent and quiet-hours rules allow it.
+
+### 6.2 On-site proposals from a crew
+
+- A crew member spots extra work, takes a photo and sends a proposal from the catalog (or a custom price if the owner allows crew pricing).
+- The customer gets a **time-sensitive push** with a short window: the company default is **20 minutes**, configurable from 5 to 60.
+- **Approve** adds the work to today's visit through the existing `confirm_addon` path. **No answer or Decline** means the crew moves on and the proposal turns into a normal quote for the next visit.
+- The crew app shows the same countdown and the result live.
+
+### 6.3 Owner quotes and plan changes
+
+The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI, reminders and expiry handling.
+
+### Rules for all three
+
+1. **Timeouts never approve spending.** An unanswered request becomes `expired`; nothing is charged.
+2. **The server owns the clock.** Clients only display countdowns, corrected by a server-time offset taken from each API response. RPCs reject late actions with `window_closed`, with no grace period.
+3. **Prices are snapshotted** at offer time, as quotes already do. Every response records who responded, when, the notice or terms version and the device.
+4. Charges go through the customer's existing recurring authorization or card on file, with the consent text shown at approval.
+5. Approvals check `mow_property_contacts.role`: a `viewer` cannot approve.
+
+### Schema additions
+
+- **`mow_owner_settings`**: `addon_cutoff_mode`, `addon_cutoff_local_time` (default `18:00`), `addon_cutoff_hours`, `onsite_response_minutes` (default 20), `quote_default_days`, `allow_customer_skips`, `crew_custom_pricing`.
+- **`mow_addon_catalog`**: `company_id`, `service`, `price_cents` (or size tiers), `planned_minutes`, `customer_selectable`, `crew_selectable`, `requires_owner_review`, `active`.
+- **`mow_crew_jobs`**: `edit_cutoff_at`, `locked_at`.
+- **`mow_visit_addons`**: `job_id`, `property_id`, `catalog_id`, `price_cents` snapshot, `planned_minutes`, `state` (`added` | `removed` | `confirmed` | `rejected`), `added_by`, timestamps.
+- **`mow_approval_requests`**: one inbox for kinds `onsite_proposal`, `quote` and `plan_change`. Fields: `property_id`, `deadline_at`, `state` (`open` | `approved` | `declined` | `expired` | `withdrawn`), `source_id`, `responded_by`, `responded_at`. It links to the existing quote and proposal rows instead of replacing them.
+- **RPCs**: `request_visit_addon`, `remove_visit_addon`, `respond_to_approval`. Each checks `now() < deadline` and the caller's property role inside the transaction.
+- **Expiry and locking**: lazy. A row past its deadline reads as expired and cannot be acted on. A small scheduled job (Supabase `pg_cron` calling the API) locks visits, re-plans routes and sends reminders. The contract favours no new paid workers; pg_cron is included with Supabase, but **confirm this choice** before building.
+
+## 7. Screens
+
+### Business (Pro app, owner and office)
+- **Today**: routes by crew, jobs locking soon, **approvals waiting** with countdowns, and today's add-on revenue.
+- **Customers → Properties**: profile, properties, plan per property, history, photos, and access notes (private).
+- **Schedule and routes**: week view, move or skip visits, re-plan.
+- **Approvals**: crew proposals that need owner review (if `requires_owner_review`), open quotes and expired items to follow up.
+- **Catalog and windows**: add-on prices and minutes, cutoff mode and time, on-site window minutes.
+- **Team**: invite crew, set roles, revoke devices.
+- **Money**: invoices, payments and payouts. Plan upgrades stay on the web (see section 9).
+- Launch page, growth and branding stay on the web office for now.
+
+### Crew (Pro app)
+- **Sign in** with an invite link or code plus a one-time code, then biometric unlock.
+- **Today's route**, frozen after the cutoff, with customer-added add-ons highlighted and navigation per stop.
+- **Job**: property label, access notes, pets and hazards, services checklist, Start and Complete, required photos (queued offline).
+- **Propose add-on** with photo, catalog item and live response timer.
+- **Messages**, the on-the-way trigger (existing customer progress notices) and simple time on route.
+- **Offline**: today's route cached in SQLite, with photo and status updates queued and retried.
+
+### Customer (Home app)
+- **Sign in** with a magic link, Google or Apple.
+- **Property switcher** plus "All properties".
+- **Upcoming visits**: per-property countdown banner, **Add services** sheet (BottomSheet with the catalog), remove add-ons, skip, notes.
+- **Approvals inbox**: on-site proposals (urgent, timer at top), quotes and plan changes.
+- **Plans and billing**: plan per property, invoices, payment method, consolidated statement.
+- **History**: visit photos, before and after, Care Tags.
+- **Household and access**: invite approvers or viewers per property, edit gate and pet notes.
+- **Notifications**: push preferences, and SMS consent kept separate (existing rules).
+
+## 8. Notifications
+
+- Native: Expo Push through `expo-notifications`. On-site proposals use iOS **time-sensitive** interruption level and an Android high-priority channel, with Approve and Decline actions on the notification. Approving requires unlocking the device and an authenticated session.
+- PWA: Web Push. iOS supports it only for PWAs installed to the home screen, so the app prompts installation, and SMS (with consent) is the fallback.
+- Later phase: iOS Live Activity or Android ongoing notification showing "Crew on site, 12 min to respond" and "Crew on the way".
+
+## 9. Store and policy notes (verify again at submission)
+
+- Lawn services are physical services, so homeowner payments can use Stripe in the app. No in-app purchase is required for those.
+- **MowMatter SaaS plans** (Growth and Scale) are digital subscriptions. Do not sell them inside the native apps. Owners manage plans on the web, and the app shows plan status only.
+- The crew app's location use needs clear purpose strings. Ask for foreground location only unless background tracking is deliberately added later.
+- Store account costs, EAS plan limits and current review guidelines must be checked at the time of submission. They are not asserted here.
+
+## 10. Phases
+
+| Phase | Scope | Exit check |
+|---|---|---|
+| 0. Foundations | Migrations: properties with backfill, contacts, catalog, cutoff settings, visit add-ons, approval requests. RPCs, API endpoints, unit tests for window logic in `packages/core`, generated types. | Backfill verified against live counts; RLS tests for crew access notes and viewer-vs-approver; existing 176 API tests still pass |
+| 1. Crew (Pro) | Expo app scaffold, sign-in, today route, job, photos, on-site proposal with timer, offline cache. Ship as PWA on a preview URL, then TestFlight and Play internal testing. | Real crew run-through on iOS and Android devices; legacy crew site still live |
+| 2. Customer (Home) | Property switcher, upcoming visits with add-on window, approvals inbox, plans and invoices, household. PWA at `my.mowmatter.com`. | Cutoff locking and route re-plan verified end to end with a test company |
+| 3. Business (Pro) | Today dashboard, approvals queue, catalog and window settings, team invites, customers and properties. | Owner can run a day from the phone |
+| 4. Release | Store listings, privacy labels, account deletion, push for production, switch `crew.mowmatter.com` to the new build, redirects. | Public domain and asset versions verified, as the contract requires |
+| 5. Later | Live Activities and widgets, merging addresses across companies, crew pricing rules, office web retirement. | — |
+
+## 11. Decisions needed from the owner
+
+1. **App split**: two store apps (recommended: Pro for business and crew, and Home), three apps, or one?
+2. **Default cutoff**: 6:00 PM the day before (recommended), or a number of hours before the visit?
+3. **On-site response window** default: 20 minutes?
+4. **Customer-added catalog add-ons**: confirmed automatically at the owner's catalog price (recommended), or held for owner review each time?
+5. **Multi-property billing default**: one invoice per property, or one consolidated invoice?
+6. **Scheduler for locking and reminders**: Supabase `pg_cron` (recommended, no new paid service) or a Render cron job?
