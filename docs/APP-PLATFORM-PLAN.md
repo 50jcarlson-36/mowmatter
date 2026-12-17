@@ -125,7 +125,7 @@ Rules for this window:
 - After the deadline, the offer expires with no charge. The customer can still ask for the service on the next visit.
 - Messages: push first. SMS only with the existing route-notice consent, inside the 8 AM–8 PM business-time-zone quiet hours. Each trigger sends at most once per visit, using the existing atomic claim.
 
-**What the estimate depends on.** The approaching-notice trigger needs a real `estimated_arrival_at`. Today the dispatch release deliberately has **no ETA**: its service-minute totals exclude driving, and the documentation says no ETA should be invented. Before this trigger can launch, the plan needs an arrival estimate. The estimate would add the remaining `planned_minutes` of stops ahead to a drive-time estimate between stops (from the existing route-planning distances, or a routing provider). It must be labelled as an estimate. Until that exists, the "N stops away" offer can run with a conservative fixed window (owner setting), and AI-recommendation offers use the scheduled visit time.
+**What the estimate depends on.** The approaching-notice trigger needs a real `estimated_arrival_at`. Today the dispatch release deliberately has **no ETA**: its service-minute totals exclude driving, and the documentation says no ETA should be invented. Before this trigger can launch, the plan needs an arrival estimate. The estimate would add the remaining `planned_minutes` of stops ahead to a drive-time estimate between stops (from the existing route-planning distances, or a routing provider). It must be labelled as an estimate. Until that exists, **"N stops away" offers get a fixed 15-minute window** (owner decision, December 17, 2026), and AI-recommendation offers use the scheduled visit time. The 15 minutes still closes early if the crew starts the job. Once a labelled arrival estimate exists, these offers switch to the halfway rule.
 
 ### 6.2 On-site proposals from a crew
 
@@ -148,7 +148,7 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 
 ### Schema additions
 
-- **`mow_owner_settings`**: `offer_window_fraction` (default `0.5`), `offer_min_window_minutes` (default 10), `approach_offer_fallback_minutes` (used until arrival estimates exist), `onsite_response_minutes` (default 20), `quote_default_days`, `allow_customer_skips`, `crew_custom_pricing`.
+- **`mow_owner_settings`**: `offer_window_fraction` (default `0.5`), `offer_min_window_minutes` (default 10), `approach_offer_fallback_minutes` (default 15, used until arrival estimates exist), `onsite_response_minutes` (default 20), `quote_default_days`, `allow_customer_skips`, `crew_custom_pricing`.
 - **`mow_addon_catalog`**: `company_id`, `service`, `price_cents` (or size tiers), `planned_minutes`, `customer_selectable`, `crew_selectable`, `requires_owner_review`, `active`.
 - **`mow_crew_jobs`**: `estimated_arrival_at`, `estimate_source` (`scheduled` | `route_estimate`), `estimate_updated_at`.
 - **`mow_visit_addons`**: `job_id`, `property_id`, `catalog_id`, `price_cents` snapshot, `planned_minutes`, `state` (`added` | `removed` | `confirmed` | `rejected`), `added_by`, timestamps.
@@ -213,7 +213,7 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 ## 11. Decisions needed from the owner
 
 1. ~~App split~~ **Decided December 17, 2026: two store apps.** MowMatter Pro serves owners, office staff and crew (role chosen after sign-in). MowMatter Home serves customers.
-2. ~~Default cutoff~~ **Decided December 17, 2026:** halfway between the offer and the estimated visit time, triggered by AI-recommended add-ons or the "N stops away" notice. Still open: how arrival is estimated (drive time source), and the fallback window until that exists.
+2. ~~Default cutoff~~ **Decided December 17, 2026:** halfway between the offer and the estimated visit time, triggered by AI-recommended add-ons or the "N stops away" notice. Until drive-time arrival estimates exist, "stops away" offers use a fixed 15-minute window (decided the same day). Still open: the drive-time source for arrival estimates.
 3. **On-site response window** default: 20 minutes?
 4. **Customer-added catalog add-ons**: confirmed automatically at the owner's catalog price (recommended), or held for owner review each time?
 5. **Multi-property billing default**: one invoice per property, or one consolidated invoice?
