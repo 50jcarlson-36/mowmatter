@@ -8,7 +8,7 @@ Status: **plan only, December 17, 2026.** Nothing here is built or released. Nat
   1. **Businesses** (owner and office staff): daily operations on mobile; heavy admin stays on web.
   2. **Crews**: sign in, see today's route, run jobs, take photos, propose add-ons.
   3. **End customers** (homeowners, landlords, property managers): manage **one or more properties**, approve work, pay.
-- **Timed approvals**, like a grocery app's "you have until 6 PM to add items to your order": customers can add services to an upcoming visit until a cutoff. Crew proposals made on site get a short response window.
+- **Timed approvals**, like a grocery app's "you have this long to add items to your order". AI-recommended add-ons and the "your yard is N stops away" notice open a window that closes **halfway to the estimated visit time**. Crew proposals made on site get a short response window.
 - Reuse what exists. That includes Supabase auth and RLS, the Render API (`api/`), the quote, add-on and recurring-authorization RPCs, customer progress dispatch, SMS consent and quiet hours, and Stripe Connect.
 
 ## 2. Recommended app split
@@ -98,19 +98,34 @@ Add `property_id` to `mow_crew_jobs`, `mow_service_plans`, `mow_homeowner_subscr
 
 Three kinds of approval, one set of rules.
 
-### 6.1 Add-on window for upcoming visits (the "add to your order" flow)
+### 6.1 Timed add-on offers before a visit (owner decision, December 17, 2026)
 
-- Every scheduled visit gets an **`edit_cutoff_at`**, computed from company settings in the **property's time zone**:
-  - `day_before_at` (default: **6:00 PM the day before**), or
-  - `hours_before` (for example, 12 hours before the scheduled time).
-- Before the cutoff the customer can:
-  - add services from the owner's **add-on catalog** at the owner's prices (edging, weed pull, leaf cleanup, hedge trim, and so on);
-  - remove add-ons they added;
-  - leave a note;
-  - skip the visit, if the company allows skips.
-- The home app shows a banner such as **"14h 22m left to add services to Thursday's mow"** with a live countdown.
-- **At the cutoff** the visit locks. The route for that day is re-planned with the added minutes, and the crew app shows the add-ons highlighted as "Added by customer". After the lock, requests become "Ask for next visit" or "Message the company".
-- Reminders go out at T−24h and T−2h before the cutoff by push. SMS is sent only when the existing SMS consent and quiet-hours rules allow it.
+A countdown starts only when an **offer is triggered**. There is no fixed nightly cutoff. The two triggers are:
+
+1. **AI-recommended add-ons.** An owner-reviewed yard insight offer (`mow_yard_offers`) is sent for an upcoming visit.
+2. **"Your yard is N stops away."** The approaching notice from customer progress dispatch includes add-on services the customer can still add to today's visit.
+
+**Cutoff = the halfway point between the moment the offer is sent and the estimated start of the visit.**
+
+```
+deadline_at = offered_at + (estimated_arrival_at − offered_at) / 2
+```
+
+| Example | Offer sent | Estimated arrival | Customer has until |
+|---|---|---|---|
+| AI recommendation for Thursday's mow | Mon 10:00 AM | Thu 10:00 AM | Tue 10:00 PM (36 h) |
+| "3 stops away" notice | 9:00 AM | 10:00 AM | 9:30 AM (30 min) |
+
+Rules for this window:
+- The deadline is **calculated once, when the offer is sent, and stored**. It does not move if the route runs late.
+- The window also **closes early if the crew arrives or starts the job** before the halfway point, whichever comes first.
+- The fraction is a company setting with a default of 0.5. A **minimum window** (default 10 minutes) prevents an offer that would expire almost immediately. If halfway is shorter than that, the offer is not sent, or it waits for the next visit.
+- The home app shows a banner such as **"28 min left to add edging to today's visit"** with a live countdown, plus the offered services at catalog prices.
+- When the customer approves, the add-on is attached to the visit and shows up in the crew app as **"Added by customer"**, with its planned minutes. Later stops on the route are pushed back by those minutes.
+- After the deadline, the offer expires with no charge. The customer can still ask for the service on the next visit.
+- Messages: push first. SMS only with the existing route-notice consent, inside the 8 AM–8 PM business-time-zone quiet hours. Each trigger sends at most once per visit, using the existing atomic claim.
+
+**What the estimate depends on.** The approaching-notice trigger needs a real `estimated_arrival_at`. Today the dispatch release deliberately has **no ETA**: its service-minute totals exclude driving, and the documentation says no ETA should be invented. Before this trigger can launch, the plan needs an arrival estimate. The estimate would add the remaining `planned_minutes` of stops ahead to a drive-time estimate between stops (from the existing route-planning distances, or a routing provider). It must be labelled as an estimate. Until that exists, the "N stops away" offer can run with a conservative fixed window (owner setting), and AI-recommendation offers use the scheduled visit time.
 
 ### 6.2 On-site proposals from a crew
 
@@ -133,13 +148,13 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 
 ### Schema additions
 
-- **`mow_owner_settings`**: `addon_cutoff_mode`, `addon_cutoff_local_time` (default `18:00`), `addon_cutoff_hours`, `onsite_response_minutes` (default 20), `quote_default_days`, `allow_customer_skips`, `crew_custom_pricing`.
+- **`mow_owner_settings`**: `offer_window_fraction` (default `0.5`), `offer_min_window_minutes` (default 10), `approach_offer_fallback_minutes` (used until arrival estimates exist), `onsite_response_minutes` (default 20), `quote_default_days`, `allow_customer_skips`, `crew_custom_pricing`.
 - **`mow_addon_catalog`**: `company_id`, `service`, `price_cents` (or size tiers), `planned_minutes`, `customer_selectable`, `crew_selectable`, `requires_owner_review`, `active`.
-- **`mow_crew_jobs`**: `edit_cutoff_at`, `locked_at`.
+- **`mow_crew_jobs`**: `estimated_arrival_at`, `estimate_source` (`scheduled` | `route_estimate`), `estimate_updated_at`.
 - **`mow_visit_addons`**: `job_id`, `property_id`, `catalog_id`, `price_cents` snapshot, `planned_minutes`, `state` (`added` | `removed` | `confirmed` | `rejected`), `added_by`, timestamps.
-- **`mow_approval_requests`**: one inbox for kinds `onsite_proposal`, `quote` and `plan_change`. Fields: `property_id`, `deadline_at`, `state` (`open` | `approved` | `declined` | `expired` | `withdrawn`), `source_id`, `responded_by`, `responded_at`. It links to the existing quote and proposal rows instead of replacing them.
+- **`mow_approval_requests`**: one inbox for kinds `ai_recommendation`, `approaching_offer`, `onsite_proposal`, `quote` and `plan_change`. Fields: `property_id`, `job_id`, `offered_at`, `estimated_arrival_at` (snapshot), `deadline_at`, `state` (`open` | `approved` | `declined` | `expired` | `withdrawn`), `source_id`, `responded_by`, `responded_at`. It links to the existing quote and proposal rows instead of replacing them.
 - **RPCs**: `request_visit_addon`, `remove_visit_addon`, `respond_to_approval`. Each checks `now() < deadline` and the caller's property role inside the transaction.
-- **Expiry and locking**: lazy. A row past its deadline reads as expired and cannot be acted on. A small scheduled job (Supabase `pg_cron` calling the API) locks visits, re-plans routes and sends reminders. The contract favours no new paid workers; pg_cron is included with Supabase, but **confirm this choice** before building.
+- **Expiry and locking**: lazy. A row past its deadline reads as expired and cannot be acted on. Offers are created at the trigger, by the yard-offer send and the route-notice worker. A small scheduled job (Supabase `pg_cron` calling the API) only sends a reminder at about 75% of the window and closes offers when a crew starts a job. The contract favours no new paid workers; pg_cron is included with Supabase, but **confirm this choice** before building.
 
 ## 7. Screens
 
@@ -148,14 +163,14 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 - **Customers → Properties**: profile, properties, plan per property, history, photos, and access notes (private).
 - **Schedule and routes**: week view, move or skip visits, re-plan.
 - **Approvals**: crew proposals that need owner review (if `requires_owner_review`), open quotes and expired items to follow up.
-- **Catalog and windows**: add-on prices and minutes, cutoff mode and time, on-site window minutes.
+- **Catalog and windows**: add-on prices and minutes, the offer window fraction (default halfway), the minimum window, and on-site window minutes.
 - **Team**: invite crew, set roles, revoke devices.
 - **Money**: invoices, payments and payouts. Plan upgrades stay on the web (see section 9).
 - Launch page, growth and branding stay on the web office for now.
 
 ### Crew (Pro app)
 - **Sign in** with an invite link or code plus a one-time code, then biometric unlock.
-- **Today's route**, frozen after the cutoff, with customer-added add-ons highlighted and navigation per stop.
+- **Today's route**, with add-ons the customer accepted from an offer highlighted, their minutes included, and navigation per stop.
 - **Job**: property label, access notes, pets and hazards, services checklist, Start and Complete, required photos (queued offline).
 - **Propose add-on** with photo, catalog item and live response timer.
 - **Messages**, the on-the-way trigger (existing customer progress notices) and simple time on route.
@@ -188,9 +203,9 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 
 | Phase | Scope | Exit check |
 |---|---|---|
-| 0. Foundations | Migrations: properties with backfill, contacts, catalog, cutoff settings, visit add-ons, approval requests. RPCs, API endpoints, unit tests for window logic in `packages/core`, generated types. | Backfill verified against live counts; RLS tests for crew access notes and viewer-vs-approver; existing 176 API tests still pass |
+| 0. Foundations | Migrations: properties with backfill, contacts, catalog, offer-window settings, arrival estimate fields, visit add-ons, approval requests. RPCs, API endpoints, unit tests for window logic in `packages/core`, generated types. | Backfill verified against live counts; RLS tests for crew access notes and viewer-vs-approver; existing 176 API tests still pass |
 | 1. Crew (Pro) | Expo app scaffold, sign-in, today route, job, photos, on-site proposal with timer, offline cache. Ship as PWA on a preview URL, then TestFlight and Play internal testing. | Real crew run-through on iOS and Android devices; legacy crew site still live |
-| 2. Customer (Home) | Property switcher, upcoming visits with add-on window, approvals inbox, plans and invoices, household. PWA at `my.mowmatter.com`. | Cutoff locking and route re-plan verified end to end with a test company |
+| 2. Customer (Home) | Property switcher, upcoming visits with timed add-on offers, approvals inbox, plans and invoices, household. PWA at `my.mowmatter.com`. | Both offer triggers, halfway deadline, early close at crew start and expiry verified end to end with a test company |
 | 3. Business (Pro) | Today dashboard, approvals queue, catalog and window settings, team invites, customers and properties. | Owner can run a day from the phone |
 | 4. Release | Store listings, privacy labels, account deletion, push for production, switch `crew.mowmatter.com` to the new build, redirects. | Public domain and asset versions verified, as the contract requires |
 | 5. Later | Live Activities and widgets, merging addresses across companies, crew pricing rules, office web retirement. | — |
@@ -198,7 +213,7 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 ## 11. Decisions needed from the owner
 
 1. ~~App split~~ **Decided December 17, 2026: two store apps.** MowMatter Pro serves owners, office staff and crew (role chosen after sign-in). MowMatter Home serves customers.
-2. **Default cutoff**: 6:00 PM the day before (recommended), or a number of hours before the visit?
+2. ~~Default cutoff~~ **Decided December 17, 2026:** halfway between the offer and the estimated visit time, triggered by AI-recommended add-ons or the "N stops away" notice. Still open: how arrival is estimated (drive time source), and the fallback window until that exists.
 3. **On-site response window** default: 20 minutes?
 4. **Customer-added catalog add-ons**: confirmed automatically at the owner's catalog price (recommended), or held for owner review each time?
 5. **Multi-property billing default**: one invoice per property, or one consolidated invoice?
