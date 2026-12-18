@@ -1,6 +1,6 @@
 -- Phase 0 of docs/APP-PLATFORM-PLAN.md: several properties per customer, and timed add-on offers.
 -- Follows the existing schema rules: RLS on, no browser-role access, and every function runs only as
--- service_role with the acting user passed in by the API. Not applied to production by this commit.
+-- service_role with the acting user passed in by the API. Applied to pzymmsfjgspvzbivzvkx on December 18, 2026 (version 20261218033610).
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Properties
