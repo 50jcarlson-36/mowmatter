@@ -29,7 +29,7 @@ Crew order no longer depends on the SMS feature flag; unpublished routes fall ba
 - Final API check passed: syntax, security headers, formatting, drift and all 173 tests. Office tests passed. Final mobile UI refinement also passed its DOM regression.
 
 ## Activation checklist / outstanding evidence
-1. Production SQL inspection returned `user rejected MCP tool call`; no production routing migration was applied in this turn. Apply `supabase/migrations/20261014115944_operational_route_planning.sql` through the approved migration tool and reconcile its production version with repository history.
+1. Done December 18, 2026: the owner applied `supabase/migrations/20261014115944_operational_route_planning.sql` on the MowMatter project, and live migration history records version 20261014115944. `mow_route_usage` has RLS on with no browser-role access. Live `mow_route_reserve` and `mow_route_plan_publish` match the repository, and only service_role can execute them. See docs/PROJECT-OPERATIONS-CONTRACT.md.
 2. Configure GOOGLE_ROUTES_API_KEY on the existing Render API service, then validate a real road lookup. Credential availability has not been established. Google sign-in credentials do not enable Routes API.
 3. Enable MOW_ROUTING_ENABLED=true only after migration and provider test; redeploy API. `/health` reports provider_configured/enabled without exposing secrets.
 4. Use a dedicated owner/crew test route with consented test addresses to calculate, review and publish; confirm actual Crew ordering and fixed appointments. Do not message customers or alter customer visits merely to test.
