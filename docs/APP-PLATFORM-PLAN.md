@@ -90,7 +90,7 @@ Add `property_id` to `mow_crew_jobs`, `mow_service_plans`, `mow_homeowner_subscr
 ### Behaviour
 
 - Each property has its **own plan, schedule, price and add-on window**. A customer with three properties sees three schedules.
-- Invoicing is a company setting: one invoice per property, or one consolidated monthly invoice with a line per property.
+- Invoicing is a company setting, `property_invoicing`. The default is **one invoice per property** (owner decision, December 18, 2026). Each property's invoice shows its own address, visits and add-ons. The other option is `consolidated`: one monthly invoice with a line per property. A customer's card on file can pay any of their properties' invoices.
 - Customer app: the **property switcher** sits at the top, with an "All properties" overview. "Add a property" sends a service request to the company, which the owner quotes or accepts. Nothing is scheduled automatically.
 - Across companies: one homeowner may use different companies at different addresses. The home app groups by property and shows the company on each card. Merging the same physical address across companies is a later phase.
 
@@ -152,7 +152,7 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 
 ### Schema additions
 
-- **`mow_owner_settings`**: `addon_owner_review` (`every_addon` default | `automatic`), `offer_window_fraction` (default `0.5`), `offer_min_window_minutes` (default 10), `approach_offer_fallback_minutes` (default 15, used until arrival estimates exist), `onsite_response_minutes` (default 20, allowed 5–60, checked on the server), `quote_default_days`, `allow_customer_skips`, `crew_custom_pricing`.
+- **`mow_owner_settings`**: `property_invoicing` (`per_property` default | `consolidated`), `addon_owner_review` (`every_addon` default | `automatic`), `offer_window_fraction` (default `0.5`), `offer_min_window_minutes` (default 10), `approach_offer_fallback_minutes` (default 15, used until arrival estimates exist), `onsite_response_minutes` (default 20, allowed 5–60, checked on the server), `quote_default_days`, `allow_customer_skips`, `crew_custom_pricing`.
 - **`mow_addon_catalog`**: `company_id`, `service`, `price_cents` (or size tiers), `planned_minutes`, `customer_selectable`, `crew_selectable`, `requires_owner_review` (per-item override: forces review even when the company setting is `automatic`), `active`.
 - **`mow_crew_jobs`**: `estimated_arrival_at`, `estimate_source` (`scheduled` | `route_estimate`), `estimate_updated_at`.
 - **`mow_visit_addons`**: `job_id`, `property_id`, `catalog_id`, `price_cents` snapshot, `planned_minutes`, `state` (`offered` | `customer_accepted` | `owner_confirmed` | `owner_declined` | `moved_to_next_visit` | `expired`), `owner_reviewed_by`, `owner_reviewed_at`, `added_by`, timestamps.
@@ -185,7 +185,7 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 - **Property switcher** plus "All properties".
 - **Upcoming visits**: per-property countdown banner, **Add services** sheet (BottomSheet with the catalog), remove add-ons, skip, notes.
 - **Approvals inbox**: on-site proposals (urgent, timer at top), quotes and plan changes.
-- **Plans and billing**: plan per property, invoices, payment method, consolidated statement.
+- **Plans and billing**: plan per property, invoices filtered by property (one per property by default), payment method, and an all-properties balance summary.
 - **History**: visit photos, before and after, Care Tags.
 - **Household and access**: invite approvers or viewers per property, edit gate and pet notes.
 - **Notifications**: push preferences, and SMS consent kept separate (existing rules).
@@ -220,5 +220,5 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 2. ~~Default cutoff~~ **Decided December 17, 2026:** halfway between the offer and the estimated visit time, triggered by AI-recommended add-ons or the "N stops away" notice. Until drive-time arrival estimates exist, "stops away" offers use a fixed 15-minute window (decided the same day). Still open: the drive-time source for arrival estimates.
 3. ~~On-site response window~~ **Decided December 17, 2026:** 20 minutes by default, and each company can change it from 5 to 60 minutes in Office or the Pro app.
 4. ~~Customer-added catalog add-ons~~ **Decided December 17, 2026: the owner reviews each one by default**, with a company setting in Office and the Pro app to switch to automatic confirmation. No charge or crew work happens until the owner confirms. If the owner doesn't confirm before the visit is done, the add-on can be confirmed for the next visit instead.
-5. **Multi-property billing default**: one invoice per property, or one consolidated invoice?
+5. ~~Multi-property billing default~~ **Decided December 18, 2026:** one invoice per property by default. Companies can switch to one combined invoice in settings.
 6. **Scheduler for locking and reminders**: Supabase `pg_cron` (recommended, no new paid service) or a Render cron job?
