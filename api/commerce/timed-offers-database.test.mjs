@@ -93,7 +93,7 @@ async function setup() {
   await db.exec(
     await readFile(
       new URL(
-        "../../supabase/migrations/20261218150000_properties_and_timed_offers.sql",
+        "../../supabase/migrations/20261218033610_properties_and_timed_offers.sql",
         import.meta.url,
       ),
       "utf8",

@@ -1,5 +1,5 @@
 // Timed add-on offer windows, shared by the apps and the API.
-// Mirrors public.mow_offer_window in supabase/migrations/20261218150000_properties_and_timed_offers.sql;
+// Mirrors public.mow_offer_window in supabase/migrations/20261218033610_properties_and_timed_offers.sql;
 // api/commerce/timed-offers-database.test.mjs checks that both give the same answers.
 // The database is the authority: these helpers are for display and for building requests.
 
