@@ -134,7 +134,7 @@ Rules for this window:
 ### 6.2 On-site proposals from a crew
 
 - A crew member spots extra work, takes a photo and sends a proposal from the catalog (or a custom price if the owner allows crew pricing).
-- The customer gets a **time-sensitive push** with a short window: the company default is **20 minutes**, configurable from 5 to 60.
+- The customer gets a **time-sensitive push** with a short window: the default is **20 minutes** (owner decision, December 17, 2026). Each company can change it to anything from 5 to 60 minutes in Office or the Pro app. The server stores the window on each proposal when it's sent, so a later settings change doesn't shorten or extend proposals already open.
 - **Approve** sends the proposal to the owner for review, the same as in 6.1, and the owner's confirmation adds the work through the existing `confirm_addon` path. **No answer or Decline** means the crew moves on and the proposal turns into a normal quote for the next visit.
 - The crew app shows the same countdown and the result live.
 
@@ -152,7 +152,7 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 
 ### Schema additions
 
-- **`mow_owner_settings`**: `addon_owner_review` (`every_addon` default | `automatic`), `offer_window_fraction` (default `0.5`), `offer_min_window_minutes` (default 10), `approach_offer_fallback_minutes` (default 15, used until arrival estimates exist), `onsite_response_minutes` (default 20), `quote_default_days`, `allow_customer_skips`, `crew_custom_pricing`.
+- **`mow_owner_settings`**: `addon_owner_review` (`every_addon` default | `automatic`), `offer_window_fraction` (default `0.5`), `offer_min_window_minutes` (default 10), `approach_offer_fallback_minutes` (default 15, used until arrival estimates exist), `onsite_response_minutes` (default 20, allowed 5–60, checked on the server), `quote_default_days`, `allow_customer_skips`, `crew_custom_pricing`.
 - **`mow_addon_catalog`**: `company_id`, `service`, `price_cents` (or size tiers), `planned_minutes`, `customer_selectable`, `crew_selectable`, `requires_owner_review` (per-item override: forces review even when the company setting is `automatic`), `active`.
 - **`mow_crew_jobs`**: `estimated_arrival_at`, `estimate_source` (`scheduled` | `route_estimate`), `estimate_updated_at`.
 - **`mow_visit_addons`**: `job_id`, `property_id`, `catalog_id`, `price_cents` snapshot, `planned_minutes`, `state` (`offered` | `customer_accepted` | `owner_confirmed` | `owner_declined` | `moved_to_next_visit` | `expired`), `owner_reviewed_by`, `owner_reviewed_at`, `added_by`, timestamps.
@@ -218,7 +218,7 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 
 1. ~~App split~~ **Decided December 17, 2026: two store apps.** MowMatter Pro serves owners, office staff and crew (role chosen after sign-in). MowMatter Home serves customers.
 2. ~~Default cutoff~~ **Decided December 17, 2026:** halfway between the offer and the estimated visit time, triggered by AI-recommended add-ons or the "N stops away" notice. Until drive-time arrival estimates exist, "stops away" offers use a fixed 15-minute window (decided the same day). Still open: the drive-time source for arrival estimates.
-3. **On-site response window** default: 20 minutes?
+3. ~~On-site response window~~ **Decided December 17, 2026:** 20 minutes by default, and each company can change it from 5 to 60 minutes in Office or the Pro app.
 4. ~~Customer-added catalog add-ons~~ **Decided December 17, 2026: the owner reviews each one by default**, with a company setting in Office and the Pro app to switch to automatic confirmation. No charge or crew work happens until the owner confirms. If the owner doesn't confirm before the visit is done, the add-on can be confirmed for the next visit instead.
 5. **Multi-property billing default**: one invoice per property, or one consolidated invoice?
 6. **Scheduler for locking and reminders**: Supabase `pg_cron` (recommended, no new paid service) or a Render cron job?
