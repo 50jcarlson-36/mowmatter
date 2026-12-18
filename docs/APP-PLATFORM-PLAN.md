@@ -150,14 +150,29 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 4. Charges go through the customer's existing recurring authorization or card on file, with the consent text shown at approval.
 5. Approvals check `mow_property_contacts.role`: a `viewer` cannot approve.
 
-### Schema additions
+### Schema additions (built in Phase 0: `supabase/migrations/20261218150000_properties_and_timed_offers.sql`)
 
-- **`mow_owner_settings`**: `property_invoicing` (`per_property` default | `consolidated`), `addon_owner_review` (`every_addon` default | `automatic`), `offer_window_fraction` (default `0.5`), `offer_min_window_minutes` (default 10), `approach_offer_fallback_minutes` (default 15, used until arrival estimates exist), `onsite_response_minutes` (default 20, allowed 5–60, checked on the server), `quote_default_days`, `allow_customer_skips`, `crew_custom_pricing`.
-- **`mow_addon_catalog`**: `company_id`, `service`, `price_cents` (or size tiers), `planned_minutes`, `customer_selectable`, `crew_selectable`, `requires_owner_review` (per-item override: forces review even when the company setting is `automatic`), `active`.
-- **`mow_crew_jobs`**: `estimated_arrival_at`, `estimate_source` (`scheduled` | `route_estimate`), `estimate_updated_at`.
-- **`mow_visit_addons`**: `job_id`, `property_id`, `catalog_id`, `price_cents` snapshot, `planned_minutes`, `state` (`offered` | `customer_accepted` | `owner_confirmed` | `owner_declined` | `moved_to_next_visit` | `expired`), `owner_reviewed_by`, `owner_reviewed_at`, `added_by`, timestamps.
-- **`mow_approval_requests`**: one inbox for kinds `ai_recommendation`, `approaching_offer`, `onsite_proposal`, `quote` and `plan_change`. Fields: `property_id`, `job_id`, `offered_at`, `estimated_arrival_at` (snapshot), `deadline_at`, `state` (`open` | `approved` | `declined` | `expired` | `withdrawn`), `source_id`, `responded_by`, `responded_at`. It links to the existing quote and proposal rows instead of replacing them.
-- **RPCs**: `request_visit_addon`, `remove_visit_addon`, `respond_to_approval`. Each checks `now() < deadline` and the caller's property role inside the transaction.
+- **`mow_offer_settings`** (one row per company, created on first save, otherwise defaults apply): `addon_owner_review` (`every_addon` default | `automatic`), `property_invoicing` (`per_property` default | `consolidated`), `offer_window_fraction` (0.5), `offer_min_window_minutes` (10), `approach_offer_fallback_minutes` (15), `onsite_response_minutes` (20, allowed 5–60). Every save is owner-only, uses a version check and is written to **`mow_offer_settings_log`** with who changed what. It is a separate table because `mow_owner_settings` holds the versioned price list, and its save function replaces the whole row.
+- **Service types come from the existing price list** (`mow_owner_settings.catalog.services`), not a new catalog table. Each service can carry an optional `addOn` object:
+  - `offerable: false` means the service is never offered as an add-on;
+  - `offerWith: ["mow"]` lists the visit types it can be added to;
+  - `plannedMinutes` sets how many minutes it adds, and the offer must use exactly that number;
+  - `requiresOwnerReview: true` means it always needs the owner's review, even in automatic mode.
+  The database also rejects an add-on that is already part of the visit. Prices are calculated by the API's pricing engine from the same price list, and stored with the price-list version on each offered item.
+- **`mow_crew_jobs`**: `property_id`, `estimated_arrival_at`, `estimate_source` (`scheduled` | `route_plan` | `live_route`), `estimate_updated_at`. A new date or time resets the estimate.
+- **`mow_approval_requests`**: kinds `ai_recommendation`, `approaching_offer` and `onsite_proposal`. Each request stores its window rule (`halfway` | `fallback` | `onsite`), `deadline_at`, a snapshot of the arrival estimate, `weather_status`, `state` and `close_reason`. There is at most one approaching offer per visit, and one request per yard offer or crew proposal (`source_id`). Existing quotes keep their own `expires_at` for now and join this inbox in a later phase.
+- **`mow_offer_items`**: one row per offered service: price and minutes snapshot, `custom_price`, `requires_owner_review`, `state` (`offered` → `customer_accepted` / `customer_declined` → `owner_confirmed` / `owner_declined` / `moved_to_next_visit`, or `expired`), and `applied_job_id`.
+- **Functions** (backend role only; the API passes in the acting user):
+  - `mow_offer_create`: who may send each kind, weather hold, service-type rules, and the deadline.
+  - `mow_offer_respond`: approver role, server-clock deadline, visit not started or moved; in automatic mode it confirms immediately.
+  - `mow_offer_review`: owner Confirm, Decline or Move to next visit.
+  - `mow_offer_close_due`: the scheduler's closing job.
+  - `mow_job_set_estimate`: the route planner records an arrival estimate.
+  - `mow_offer_settings_save` / `mow_offer_settings_effective`: read and save the offer settings.
+  - `mow_property_access_for_job`: gate codes and access notes, for the owner, or for the assigned crew on the visit day.
+  - `mow_offer_window`: the window rule, mirrored in `packages/core/offer-window.mjs`; the tests check that both give the same answers.
+- **Weather**: the API passes the visit day's forecast status (`clear` | `review` | `blocked`, from the existing NWS daily-risk check) into each offer. A `blocked` day gets no new AI or stops-away offers. Moving a visit to another day (for example a weather delay) or cancelling it withdraws its open offers; accepted and confirmed add-ons stay on the visit and move with it. A time-only change, such as a route publish, keeps open offers. Weather still never reschedules a visit by itself.
+- **Route planner**: after a route is published, the API records each stop's planned arrival (`route_plan`). During the day it recalculates arrivals from the stops ahead and the planner's road-travel legs (`live_route`). "Stops away" offers use the halfway rule only with a live estimate under 30 minutes old; otherwise they use the 15-minute window.
 - **Expiry and scheduling**: expiry is lazy. A row past its deadline reads as expired and cannot be acted on, even if the scheduler is late. Offers are created at the trigger, by the yard-offer send and the route-notice worker. **Scheduler: Supabase `pg_cron`** (owner decision, December 18, 2026; no new paid service). Every minute, a job does two things. It runs a SQL function that marks past-deadline offers expired and closes offers whose job has started. It also calls a protected API endpoint through `pg_net` to send reminders at about 75% of each window, using the existing consent, quiet-hours and atomic-claim rules. The API on Render's free instance has cold starts, so reminder sends must be safe to retry and must never send twice. Expiry does not depend on the API being awake. Before building, check that the `pg_cron` and `pg_net` extensions are enabled on the project. The Supabase connector in this session was refused permission to list extensions on December 18, 2026, so this has not been checked.
 
 ## 7. Screens
@@ -207,7 +222,7 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 
 | Phase | Scope | Exit check |
 |---|---|---|
-| 0. Foundations | Migrations: properties with backfill, contacts, catalog, offer-window settings, arrival estimate fields, visit add-ons, approval requests. RPCs, API endpoints, unit tests for window logic in `packages/core`, generated types. | Backfill verified against live counts; RLS tests for crew access notes and viewer-vs-approver; existing 176 API tests still pass |
+| 0. Foundations | **Built on branch, not applied (December 18, 2026).** Migration `20261218150000_properties_and_timed_offers.sql`; shared window logic `packages/core/offer-window.mjs`; database tests `api/commerce/timed-offers-database.test.mjs`; scheduler SQL `supabase/scheduled/timed-offers.sql`. Still to do: API endpoints, generated types, applying the migration. | Full API check passes (199 tests). Before applying: backfill counts compared on a copy of live data, and Supabase access restored |
 | 1. Crew (Pro) | Expo app scaffold, sign-in, today route, job, photos, on-site proposal with timer, offline cache. Ship as PWA on a preview URL, then TestFlight and Play internal testing. | Real crew run-through on iOS and Android devices; legacy crew site still live |
 | 2. Customer (Home) | Property switcher, upcoming visits with timed add-on offers, approvals inbox, plans and invoices, household. PWA at `my.mowmatter.com`. | Both offer triggers, halfway deadline, early close at crew start and expiry verified end to end with a test company |
 | 3. Business (Pro) | Today dashboard, approvals queue, catalog and window settings, team invites, customers and properties. | Owner can run a day from the phone |
@@ -223,3 +238,28 @@ The existing `mow_customer_quotes.expires_at` (days) gets the same countdown UI,
 5. ~~Multi-property billing default~~ **Decided December 18, 2026:** one invoice per property by default. Companies can switch to one combined invoice in settings.
 6. ~~Scheduler~~ **Decided December 18, 2026:** Supabase `pg_cron`, with `pg_net` calling the API for reminders. Whether the extensions are enabled has not been checked yet.
 7. **Still open:** the drive-time source for arrival estimates. Until it is chosen, "stops away" offers use the 15-minute window.
+
+## 12. Connected services: status and activation (checked December 18, 2026)
+
+Timed offers depend on five outside services. None needs to be live for the Phase 0 database work, but each one has to be connected before the matching offers can go out. "Not set on the API service" means the name is missing from the service's own Render settings. The linked `mowmatter` environment group could not be listed with the tools available here, so a setting there may still exist.
+
+| Service | What it feeds | Status on December 18 | Needed to switch on |
+|---|---|---|---|
+| **Route planner** (Google Routes road travel, `api/routing`) | Planned and live arrival estimates, which drive the halfway rule for "stops away" offers and the arrival time used for AI offers | Code is built and off by default. `GOOGLE_ROUTES_API_KEY`, `ROUTE_SIGNING_SECRET` and `MOW_ROUTING_ENABLED` are **not set on the API service**. Google project, billing and Routes API access have never been verified. | **Owner:** in Google Cloud, enable the Routes API with billing, create a key restricted to that API, and add it to Render as `GOOGLE_ROUTES_API_KEY`. Have Render generate a random `ROUTE_SIGNING_SECRET`. **Then:** run one real test route, set `MOW_ROUTING_ENABLED=true`, and build the API calls to `mow_job_set_estimate` (at publish, and as each stop completes). |
+| **Weather** (National Weather Service, `api/weather`) | `weather_status` on each offer: a weather hold blocks new offers, and moving a visit withdraws them | Wired into the Office weekly review. **No key needed.** It sends `User-Agent: MowMatter (https://mowmatter.com)`; NWS asks for contact details, and a support email is recommended. | Add a support email to the User-Agent. Pass the visit day's `dailyRisk` status when creating offers (API phase). |
+| **Route notices and SMS** (route-notice worker; Bird settings on the API service) | Triggers "your yard is N stops away" offers (created by the worker, not by a person) | `BIRD_*` and `MOW_SMS_ENABLED` are set on the API service; their values were not checked. **`MOW_ROUTE_NOTICES_ENABLED` is not set.** The route-notice database script `api/commerce/route-notices.sql` was recorded as **not applied** (Supabase write failure in that release). | Apply `route-notices.sql`; confirm carrier registration and signed webhooks; send one authorized test text; then set `MOW_ROUTE_NOTICES_ENABLED=true`. Offers go by push first; SMS only with route-notice consent and inside quiet hours. |
+| **AI photo yard review** (`api/operations/photo-insights.mjs`, OpenAI) | Owner-reviewed suggestions become `ai_recommendation` offers (`source_id` = the yard offer). Each assessment now belongs to a property, so location, grass type, plants and problem spots build up per property. | `OpenAI_api_key` and `PHOTO_INSIGHTS_ENABLED/MODEL/DAILY_LIMIT` were seen in the environment group in October. **A real analysis and the usage-allowance switch-on have never been confirmed.** | Run one real analysis on a test property's photos; confirm the allowance and charging. **Next migration:** owner-confirmed property profile fields (grass type, irrigation, shade, plant notes, last assessment) filled from reviewed assessments, never straight from AI output. |
+| **Property lookup** (RealEstateAPI) | Lot size for new properties (`lot_sqft`); parcel size is not the mowable area | `realestate_api` key name recorded in the environment group. | Use it in the app's Add a property flow, with the owner confirming the mowable area. |
+| **Supabase** (database) | Everything above | The live API runs commit `244e900` (deployed November 12). **The Supabase connector in this session was refused permission** to list migrations and extensions. | **Owner:** reconnect the Supabase connector with access to project `pzymmsfjgspvzbivzvkx`, or apply the migration with the Supabase CLI. Then confirm `pg_cron` and `pg_net` are enabled and apply `supabase/scheduled/timed-offers.sql`. |
+| **Push notifications** (Expo Push; Web Push for the PWA) | Urgent offer, review and countdown alerts | Not started (Phase 1). | Apple and Google developer accounts; push certificates and keys through EAS. |
+
+**Order to switch things on:**
+1. Supabase access, then the Phase 0 migration.
+2. Weather contact detail.
+3. Google Routes key and a real test route.
+4. Route-notice script and SMS verification.
+5. A real AI photo test.
+6. Push notifications with the apps.
+
+Each step is verified on the live service before the next one starts, as the operations contract requires.
+
