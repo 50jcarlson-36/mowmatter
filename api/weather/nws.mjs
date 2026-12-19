@@ -74,7 +74,7 @@ export function classifyHour(p, alerts, now = Date.now()) {
 export function createNWS({
   fetcher = fetch,
   now = Date.now,
-  userAgent = "MowMatter (https://mowmatter.com)",
+  userAgent = "MowMatter (https://mowmatter.com, support@mowmatter.com)",
 } = {}) {
   const cache = new Map(),
     pending = new Map();
